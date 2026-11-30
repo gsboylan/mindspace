@@ -18,9 +18,9 @@
    */
 
   /** @type {Item[]} */
-  var items = [];
+  const items = [];
 
-  var elements = {
+  const elements = {
     form: /** @type {HTMLFormElement} */ (document.getElementById("item-form")),
     nameInput: /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
     descriptionInput: /** @type {HTMLTextAreaElement} */ (document.getElementById("item-description")),
@@ -57,24 +57,24 @@
     elements.itemList.replaceChildren();
 
     items.forEach(function (item) {
-      var row = document.createElement("li");
+      const row = document.createElement("li");
       row.className = "item-list__row";
       row.dataset.itemId = item.id;
 
-      var name = document.createElement("span");
+      const name = document.createElement("span");
       name.className = "item-list__name";
       name.textContent = item.name;
       row.append(name);
 
       if (item.description) {
-        var description = document.createElement("span");
+        const description = document.createElement("span");
         description.className = "item-list__description";
         description.textContent = item.description;
         row.append(description);
       }
 
       if (item.attributes.length > 0) {
-        var attributes = document.createElement("span");
+        const attributes = document.createElement("span");
         attributes.className = "item-list__attributes";
         attributes.textContent = item.attributes.map(formatAttribute).join(" · ");
         row.append(attributes);
@@ -95,10 +95,10 @@
    */
   function parseTags(raw) {
     /** @type {Record<string, boolean>} */
-    var seen = Object.create(null);
+    const seen = Object.create(null);
 
     return raw.split(",").reduce(function (tags, part) {
-      var tag = part.trim();
+      const tag = part.trim();
       if (!tag || seen[tag]) {
         return tags;
       }
@@ -117,30 +117,30 @@
    * @returns {{attributes: Attribute[], error?: undefined} | {attributes?: undefined, error: string}}
    */
   function parseAttributes(raw) {
-    var lines = raw.split("\n");
+    const lines = raw.split("\n");
     /** @type {Attribute[]} */
-    var attributes = [];
+    const attributes = [];
     /** @type {Record<string, number>} */
-    var indexByKey = Object.create(null);
+    const indexByKey = Object.create(null);
 
-    for (var index = 0; index < lines.length; index++) {
-      var line = lines[index].trim();
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trim();
       if (!line) {
         continue;
       }
 
-      var separator = line.indexOf(":");
+      const separator = line.indexOf(":");
       if (separator === -1) {
         return { error: "Line " + (index + 1) + ": use key: value." };
       }
 
-      var key = line.slice(0, separator).trim();
+      const key = line.slice(0, separator).trim();
       if (!key) {
         return { error: "Line " + (index + 1) + ": enter a key before the colon." };
       }
 
       /** @type {Attribute} */
-      var attribute = { kind: "text", key: key, value: line.slice(separator + 1).trim() };
+      const attribute = { kind: "text", key: key, value: line.slice(separator + 1).trim() };
       if (key in indexByKey) {
         attributes[indexByKey[key]] = attribute;
       } else {
@@ -162,14 +162,14 @@
   function submitForm(event) {
     event.preventDefault();
 
-    var name = elements.nameInput.value.trim();
+    const name = elements.nameInput.value.trim();
     if (!name) {
       elements.formError.textContent = "Enter a name for the item.";
       elements.nameInput.focus();
       return;
     }
 
-    var parsed = parseAttributes(elements.attributesInput.value);
+    const parsed = parseAttributes(elements.attributesInput.value);
     if (parsed.error !== undefined) {
       elements.attributeError.textContent = parsed.error;
       elements.attributesInput.focus();
