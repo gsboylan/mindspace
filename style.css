@@ -70,6 +70,25 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
+.notice {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.notice__dismiss {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .sidebar__list {
   flex: 1 1 auto;
   min-height: 0;

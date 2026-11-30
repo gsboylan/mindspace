@@ -20,6 +20,9 @@
   /** @type {Item[]} */
   const items = [];
 
+  const STORAGE_KEY = "mindspace.items";
+  const STORAGE_VERSION = 1;
+
   const elements = {
     form: /** @type {HTMLFormElement} */ (document.getElementById("item-form")),
     nameInput:
@@ -42,6 +45,12 @@
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
     listEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("list-empty")),
+    storageNotice:
+      /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
+    storageNoticeDismiss:
+      /** @type {HTMLButtonElement} */ (document.getElementById(
+        "storage-notice-dismiss",
+      )),
   };
 
   /**
@@ -50,6 +59,119 @@
   function createId() {
     return Date.now().toString(36) + "-" +
       Math.random().toString(36).slice(2, 8);
+  }
+
+  /**
+   * @param {unknown} value
+   * @returns {boolean} Whether the value is a tag or a text attribute.
+   */
+  function isAttribute(value) {
+    if (typeof value !== "object" || value === null) {
+      return false;
+    }
+    const attribute = /** @type {Record<string, unknown>} */ (value);
+    if (attribute.kind === "tag") {
+      return typeof attribute.value === "string";
+    }
+    return attribute.kind === "text" &&
+      typeof attribute.key === "string" &&
+      typeof attribute.value === "string";
+  }
+
+  /**
+   * @param {unknown} value
+   * @returns {boolean} Whether the value has every field of an item.
+   */
+  function isItem(value) {
+    if (typeof value !== "object" || value === null) {
+      return false;
+    }
+    const item = /** @type {Record<string, unknown>} */ (value);
+    return typeof item.id === "string" &&
+      typeof item.name === "string" &&
+      typeof item.description === "string" &&
+      (item.state === "live" || item.state === "archived") &&
+      typeof item.createdAt === "string" &&
+      Array.isArray(item.attributes) &&
+      item.attributes.every(isAttribute);
+  }
+
+  /**
+   * @param {unknown} value
+   * @returns {value is {version: number, items: Item[]}} Whether the value is a stored
+   * document of the current version.
+   */
+  function isStoredDocument(value) {
+    if (typeof value !== "object" || value === null) {
+      return false;
+    }
+    const storedDocument = /** @type {Record<string, unknown>} */ (value);
+    return storedDocument.version === STORAGE_VERSION &&
+      Array.isArray(storedDocument.items) &&
+      storedDocument.items.every(isItem);
+  }
+
+  /**
+   * Copies an unreadable document to the backup key, then removes the main key. Keeps the
+   * original value in place when storage refuses the write.
+   *
+   * @param {string} raw The unreadable document.
+   */
+  function preserveCorrupt(raw) {
+    try {
+      localStorage.setItem(STORAGE_KEY + "-corrupt", raw);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+  }
+
+  /**
+   * Reads the stored dataset. A missing document yields an empty list. A document that
+   * fails to parse or validate is backed up and removed.
+   *
+   * @returns {{items: Item[], corrupt: boolean}}
+   */
+  function loadStoredItems() {
+    /** @type {string | null} */
+    let raw = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return { items: [], corrupt: false };
+    }
+    if (raw === null) {
+      return { items: [], corrupt: false };
+    }
+
+    /** @type {unknown} */
+    let storedDocument = null;
+    try {
+      storedDocument = JSON.parse(raw);
+    } catch {
+      storedDocument = null;
+    }
+
+    if (!isStoredDocument(storedDocument)) {
+      preserveCorrupt(raw);
+      return { items: [], corrupt: true };
+    }
+
+    return { items: storedDocument.items, corrupt: false };
+  }
+
+  /**
+   * Writes the whole dataset. A failed write leaves the dataset in memory.
+   */
+  function saveItems() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ version: STORAGE_VERSION, items: items }),
+      );
+    } catch {
+      return;
+    }
   }
 
   /**
@@ -209,6 +331,7 @@
     elements.formError.textContent = "";
     elements.attributeError.textContent = "";
     elements.form.reset();
+    saveItems();
     renderList();
     elements.nameInput.focus();
   }
@@ -231,9 +354,21 @@
     }
   }
 
+  /**
+   * Hides the corrupt-data notice.
+   */
+  function dismissStorageNotice() {
+    elements.storageNotice.hidden = true;
+  }
+
+  const stored = loadStoredItems();
+  items.push(...stored.items);
+  elements.storageNotice.hidden = !stored.corrupt;
+
   elements.form.addEventListener("submit", submitForm);
   elements.nameInput.addEventListener("input", clearFormError);
   elements.attributesInput.addEventListener("input", clearAttributeError);
+  elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
 
   renderList();
 })();

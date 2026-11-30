@@ -10,6 +10,10 @@
 <div class="app">
 
   <aside class="sidebar" aria-label="Items">
+    <p class="notice" id="storage-notice" role="status" hidden>
+      Saved data could not be read. The list starts empty, and the unreadable data is kept in storage.
+      <button class="notice__dismiss" id="storage-notice-dismiss" type="button">Dismiss</button>
+    </p>
     <section class="sidebar__form" aria-label="Add an item">
       <h1 class="app__title">Mindspace</h1>
       <p class="sidebar__hint">Add your first item to the space.</p>
