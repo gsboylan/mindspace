@@ -369,6 +369,5 @@
   elements.nameInput.addEventListener("input", clearFormError);
   elements.attributesInput.addEventListener("input", clearAttributeError);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
-
   renderList();
 })();

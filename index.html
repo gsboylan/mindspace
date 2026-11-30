@@ -45,12 +45,20 @@
     </header>
 
     <main class="space" id="space" aria-label="Item space">
+      <svg class="space__canvas" id="space-canvas">
+        <g id="space-world"></g>
+      </svg>
+      <div class="space__controls">
+        <button class="space__zoom" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        <button class="space__zoom" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+      </div>
       <p class="empty-note" id="space-empty">Nothing to show yet.</p>
     </main>
 
   </div>
 
 </div>
+<script src="space.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
