@@ -13,6 +13,19 @@
     <section class="sidebar__form" aria-label="Add an item">
       <h1 class="app__title">Mindspace</h1>
       <p class="sidebar__hint">Add your first item to the space.</p>
+      <form class="item-form" id="item-form">
+        <label class="item-form__label" for="item-name">Name</label>
+        <input class="item-form__input" id="item-name" type="text" autocomplete="off">
+        <label class="item-form__label" for="item-description">Description</label>
+        <textarea class="item-form__input item-form__multiline" id="item-description" rows="2"></textarea>
+        <p class="item-form__error" id="form-error" role="alert"></p>
+        <label class="item-form__label" for="item-tags">Tags</label>
+        <input class="item-form__input" id="item-tags" type="text" autocomplete="off" placeholder="tag, tag, tag">
+        <label class="item-form__label" for="item-attributes">Attributes</label>
+        <textarea class="item-form__input item-form__multiline" id="item-attributes" rows="4" placeholder="key: value"></textarea>
+        <p class="item-form__error" id="attribute-error" role="alert"></p>
+        <button class="item-form__button" type="submit">Add item</button>
+      </form>
     </section>
 
     <section class="sidebar__list" aria-label="Item list">
