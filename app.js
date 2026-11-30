@@ -22,21 +22,34 @@
 
   const elements = {
     form: /** @type {HTMLFormElement} */ (document.getElementById("item-form")),
-    nameInput: /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
-    descriptionInput: /** @type {HTMLTextAreaElement} */ (document.getElementById("item-description")),
-    tagsInput: /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
-    attributesInput: /** @type {HTMLTextAreaElement} */ (document.getElementById("item-attributes")),
-    formError: /** @type {HTMLElement} */ (document.getElementById("form-error")),
-    attributeError: /** @type {HTMLElement} */ (document.getElementById("attribute-error")),
-    itemList: /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
-    listEmptyNote: /** @type {HTMLElement} */ (document.getElementById("list-empty"))
+    nameInput:
+      /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
+    descriptionInput:
+      /** @type {HTMLTextAreaElement} */ (document.getElementById(
+        "item-description",
+      )),
+    tagsInput:
+      /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
+    attributesInput:
+      /** @type {HTMLTextAreaElement} */ (document.getElementById(
+        "item-attributes",
+      )),
+    formError:
+      /** @type {HTMLElement} */ (document.getElementById("form-error")),
+    attributeError:
+      /** @type {HTMLElement} */ (document.getElementById("attribute-error")),
+    itemList:
+      /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
+    listEmptyNote:
+      /** @type {HTMLElement} */ (document.getElementById("list-empty")),
   };
 
   /**
    * @returns {string} Identifier unique within one page session.
    */
   function createId() {
-    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    return Date.now().toString(36) + "-" +
+      Math.random().toString(36).slice(2, 8);
   }
 
   /**
@@ -76,7 +89,9 @@
       if (item.attributes.length > 0) {
         const attributes = document.createElement("span");
         attributes.className = "item-list__attributes";
-        attributes.textContent = item.attributes.map(formatAttribute).join(" · ");
+        attributes.textContent = item.attributes.map(formatAttribute).join(
+          " · ",
+        );
         row.append(attributes);
       }
 
@@ -136,11 +151,17 @@
 
       const key = line.slice(0, separator).trim();
       if (!key) {
-        return { error: "Line " + (index + 1) + ": enter a key before the colon." };
+        return {
+          error: "Line " + (index + 1) + ": enter a key before the colon.",
+        };
       }
 
       /** @type {Attribute} */
-      const attribute = { kind: "text", key: key, value: line.slice(separator + 1).trim() };
+      const attribute = {
+        kind: "text",
+        key: key,
+        value: line.slice(separator + 1).trim(),
+      };
       if (key in indexByKey) {
         attributes[indexByKey[key]] = attribute;
       } else {
@@ -182,7 +203,7 @@
       description: elements.descriptionInput.value,
       state: "live",
       createdAt: new Date().toISOString(),
-      attributes: parseTags(elements.tagsInput.value).concat(parsed.attributes)
+      attributes: parseTags(elements.tagsInput.value).concat(parsed.attributes),
     });
 
     elements.formError.textContent = "";
