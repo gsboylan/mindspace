@@ -227,7 +227,7 @@
         const attributes = document.createElement("span");
         attributes.className = "item-list__attributes";
         attributes.textContent = item.attributes.map(formatAttribute).join(
-          " · ",
+          ", ",
         );
         row.append(attributes);
       }
@@ -239,8 +239,8 @@
   }
 
   /**
-   * Draws one dot per live item. A dot's hue follows its place in the space, and
-   * an item with no attributes is grey. Each dot carries the item name as a
+   * Draws one dot per live item. A dot's hue follows its place in the space.
+   * An item with no attributes is grey. Each dot carries the item name as a
    * native tooltip.
    */
   function renderSpace() {
@@ -567,6 +567,18 @@
     elements.storageNotice.hidden = true;
   }
 
+  /**
+   * Submits the form on Control+Enter. A plain Enter still inserts a newline.
+   *
+   * @param {KeyboardEvent} event
+   */
+  function submitOnControlEnter(event) {
+    if (event.key === "Enter" && event.ctrlKey) {
+      event.preventDefault();
+      elements.form.requestSubmit();
+    }
+  }
+
   const stored = loadStoredItems();
   items.push(...stored.items);
   elements.storageNotice.hidden = !stored.corrupt;
@@ -574,6 +586,8 @@
   elements.form.addEventListener("submit", submitForm);
   elements.nameInput.addEventListener("input", clearFormError);
   elements.attributesInput.addEventListener("input", clearAttributeError);
+  elements.descriptionInput.addEventListener("keydown", submitOnControlEnter);
+  elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
   renderList();
   renderSpace();
