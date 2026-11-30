@@ -22,6 +22,10 @@
 
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
+  const DOT_RADIUS = 6;
+  const DOT_SPACING = 36;
+  const DOT_COLUMNS = 8;
+  const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
   const elements = {
     form: /** @type {HTMLFormElement} */ (document.getElementById("item-form")),
@@ -45,6 +49,12 @@
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
     listEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("list-empty")),
+    spaceEmptyNote:
+      /** @type {HTMLElement} */ (document.getElementById("space-empty")),
+    space: /** @type {HTMLElement} */ (document.getElementById("space")),
+    world: /** @type {SVGGElement} */ (/** @type {unknown} */ (
+      document.getElementById("space-world")
+    )),
     storageNotice:
       /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
     storageNoticeDismiss:
@@ -224,6 +234,44 @@
   }
 
   /**
+   * Draws one dot per live item on a grid centred in the space, each named by a
+   * native tooltip.
+   */
+  function renderSpace() {
+    const liveItems = items.filter(function (item) {
+      return item.state === "live";
+    });
+    const bounds = elements.space.getBoundingClientRect();
+    const columns = Math.min(DOT_COLUMNS, liveItems.length);
+    const rows = Math.ceil(liveItems.length / DOT_COLUMNS);
+    const offsetX = (bounds.width - (columns - 1) * DOT_SPACING) / 2;
+    const offsetY = (bounds.height - (rows - 1) * DOT_SPACING) / 2;
+
+    elements.world.replaceChildren();
+    elements.spaceEmptyNote.hidden = liveItems.length > 0;
+
+    liveItems.forEach(function (item, index) {
+      const dot = document.createElementNS(SVG_NAMESPACE, "circle");
+      dot.setAttribute("class", "dot");
+      dot.setAttribute("r", String(DOT_RADIUS));
+      dot.setAttribute(
+        "cx",
+        String(offsetX + (index % DOT_COLUMNS) * DOT_SPACING),
+      );
+      dot.setAttribute(
+        "cy",
+        String(offsetY + Math.floor(index / DOT_COLUMNS) * DOT_SPACING),
+      );
+
+      const name = document.createElementNS(SVG_NAMESPACE, "title");
+      name.textContent = item.name;
+      dot.append(name);
+
+      elements.world.append(dot);
+    });
+  }
+
+  /**
    * Splits on commas and trims each entry. Drops empty entries and repeats. Keeps the
    * order of the remaining tags.
    *
@@ -333,6 +381,7 @@
     elements.form.reset();
     saveItems();
     renderList();
+    renderSpace();
     elements.nameInput.focus();
   }
 
@@ -370,4 +419,5 @@
   elements.attributesInput.addEventListener("input", clearAttributeError);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
   renderList();
+  renderSpace();
 })();

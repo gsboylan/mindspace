@@ -269,6 +269,14 @@ body {
   pointer-events: none;
 }
 
+.space > .empty-note[hidden] {
+  display: none;
+}
+
+.dot {
+  fill: var(--text);
+}
+
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
