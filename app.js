@@ -1,6 +1,6 @@
 // @ts-check
 
-(function () {
+(function() {
   "use strict";
 
   /**
@@ -38,14 +38,14 @@
       /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
     descriptionInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-        "item-description",
-      )),
+      "item-description",
+    )),
     tagsInput:
       /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
     attributesInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-        "item-attributes",
-      )),
+      "item-attributes",
+    )),
     formError:
       /** @type {HTMLElement} */ (document.getElementById("form-error")),
     attributeError:
@@ -64,8 +64,8 @@
       /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
     storageNoticeDismiss:
       /** @type {HTMLButtonElement} */ (document.getElementById(
-        "storage-notice-dismiss",
-      )),
+      "storage-notice-dismiss",
+    )),
   };
 
   /**
@@ -206,21 +206,24 @@
   function renderList() {
     elements.itemList.replaceChildren();
 
-    items.forEach(function (item) {
+    items.forEach(function(item) {
       const row = document.createElement("li");
       row.className = "item-list__row";
       row.dataset.itemId = item.id;
 
+      const content = document.createElement("div");
+      content.className = "item-list__content";
+
       const name = document.createElement("span");
       name.className = "item-list__name";
       name.textContent = item.name;
-      row.append(name);
+      content.append(name);
 
       if (item.description) {
         const description = document.createElement("span");
         description.className = "item-list__description";
         description.textContent = item.description;
-        row.append(description);
+        content.append(description);
       }
 
       if (item.attributes.length > 0) {
@@ -229,13 +232,54 @@
         attributes.textContent = item.attributes.map(formatAttribute).join(
           ", ",
         );
-        row.append(attributes);
+        content.append(attributes);
       }
 
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "item-list__delete";
+      deleteButton.setAttribute("aria-label", "Delete " + item.name);
+
+      const deleteIcon = document.createElementNS(SVG_NAMESPACE, "svg");
+      deleteIcon.setAttribute("class", "item-list__delete-icon");
+      deleteIcon.setAttribute("viewBox", "0 0 12 12");
+      deleteIcon.setAttribute("aria-hidden", "true");
+      const cross = document.createElementNS(SVG_NAMESPACE, "path");
+      cross.setAttribute("d", "M2 2 10 10M10 2 2 10");
+      deleteIcon.append(cross);
+      deleteButton.append(deleteIcon);
+      deleteButton.addEventListener("click", function() {
+        deleteItem(item.id);
+      });
+
+      row.append(content, deleteButton);
       elements.itemList.append(row);
     });
 
     elements.listEmptyNote.hidden = items.length > 0;
+  }
+
+  /**
+   * Deletes an item. Prompts for confirmation first.
+   *
+   * @param {string} itemId
+   */
+  function deleteItem(itemId) {
+    const index = items.findIndex(function(item) {
+      return item.id === itemId;
+    });
+    if (index === -1) {
+      return;
+    }
+
+    if (!confirm('Delete "' + items[index].name + '"?')) {
+      return;
+    }
+
+    items.splice(index, 1);
+    saveItems();
+    renderList();
+    renderSpace();
   }
 
   /**
@@ -244,7 +288,7 @@
    * native tooltip.
    */
   function renderSpace() {
-    const liveItems = items.filter(function (item) {
+    const liveItems = items.filter(function(item) {
       return item.state === "live";
     });
     const bounds = elements.space.getBoundingClientRect();
@@ -255,7 +299,7 @@
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
-    liveItems.forEach(function (item, index) {
+    liveItems.forEach(function(item, index) {
       const position = positions[index];
       const dot = document.createElementNS(SVG_NAMESPACE, "circle");
       dot.setAttribute("class", "dot");
@@ -311,9 +355,9 @@
     if (first.attributes.length === 0 && second.attributes.length === 0) {
       score += 1;
     }
-    first.attributes.forEach(function (attribute) {
+    first.attributes.forEach(function(attribute) {
       if (attribute.kind === "tag") {
-        const shared = second.attributes.some(function (other) {
+        const shared = second.attributes.some(function(other) {
           return other.kind === "tag" && other.value === attribute.value;
         });
         if (shared) {
@@ -321,7 +365,7 @@
         }
         return;
       }
-      const match = second.attributes.find(function (other) {
+      const match = second.attributes.find(function(other) {
         return other.kind === "text" && other.key === attribute.key;
       });
       if (match && match.kind === "text") {
@@ -339,13 +383,13 @@
    * @returns {{x: number, y: number}[]} One point per item, centred on the origin.
    */
   function layoutDots(liveItems) {
-    const points = liveItems.map(function (item) {
+    const points = liveItems.map(function(item) {
       const angle = hashFraction(item.id) * Math.PI * 2;
       const radius = 40 + hashFraction(item.id + "radius") * 100;
       return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     });
-    const scores = liveItems.map(function (first, firstIndex) {
-      return liveItems.map(function (second, secondIndex) {
+    const scores = liveItems.map(function(first, firstIndex) {
+      return liveItems.map(function(second, secondIndex) {
         return firstIndex < secondIndex ? similarity(first, second) : 0;
       });
     });
@@ -417,13 +461,13 @@
     }
     let sumX = 0;
     let sumY = 0;
-    points.forEach(function (point) {
+    points.forEach(function(point) {
       sumX += point.x;
       sumY += point.y;
     });
     const middleX = sumX / points.length;
     const middleY = sumY / points.length;
-    return points.map(function (point) {
+    return points.map(function(point) {
       return { x: point.x - middleX, y: point.y - middleY };
     });
   }
@@ -439,7 +483,7 @@
     /** @type {Record<string, boolean>} */
     const seen = Object.create(null);
 
-    return raw.split(",").reduce(function (tags, part) {
+    return raw.split(",").reduce(function(tags, part) {
       const tag = part.trim();
       if (!tag || seen[tag]) {
         return tags;
@@ -447,7 +491,7 @@
       seen[tag] = true;
       tags.push({ kind: "tag", value: tag });
       return tags;
-    }, /** @type {Attribute[]} */ ([]));
+    }, /** @type {Attribute[]} */([]));
   }
 
   /**
