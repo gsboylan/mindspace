@@ -23,8 +23,12 @@
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 6;
-  const DOT_SPACING = 36;
-  const DOT_COLUMNS = 8;
+  const DOT_GAP = 8;
+  const SIMILARITY_TARGET = 400;
+  const SIMILARITY_SLOPE = 2;
+  const LAYOUT_STEPS = 400;
+  const LAYOUT_PULL = 0.05;
+  const SEPARATION_PASSES = 20;
   const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
   const elements = {
@@ -234,18 +238,16 @@
   }
 
   /**
-   * Draws one dot per live item on a grid centred in the space, each named by a
-   * native tooltip.
+   * Draws one dot per live item. Each dot carries the item name as a native tooltip.
    */
   function renderSpace() {
     const liveItems = items.filter(function (item) {
       return item.state === "live";
     });
     const bounds = elements.space.getBoundingClientRect();
-    const columns = Math.min(DOT_COLUMNS, liveItems.length);
-    const rows = Math.ceil(liveItems.length / DOT_COLUMNS);
-    const offsetX = (bounds.width - (columns - 1) * DOT_SPACING) / 2;
-    const offsetY = (bounds.height - (rows - 1) * DOT_SPACING) / 2;
+    const middleX = bounds.width / 2;
+    const middleY = bounds.height / 2;
+    const positions = layoutDots(liveItems);
 
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
@@ -254,20 +256,163 @@
       const dot = document.createElementNS(SVG_NAMESPACE, "circle");
       dot.setAttribute("class", "dot");
       dot.setAttribute("r", String(DOT_RADIUS));
-      dot.setAttribute(
-        "cx",
-        String(offsetX + (index % DOT_COLUMNS) * DOT_SPACING),
-      );
-      dot.setAttribute(
-        "cy",
-        String(offsetY + Math.floor(index / DOT_COLUMNS) * DOT_SPACING),
-      );
+      dot.setAttribute("cx", String(middleX + positions[index].x));
+      dot.setAttribute("cy", String(middleY + positions[index].y));
 
       const name = document.createElementNS(SVG_NAMESPACE, "title");
       name.textContent = item.name;
       dot.append(name);
 
       elements.world.append(dot);
+    });
+  }
+
+  /**
+   * @param {string} text
+   * @returns {number} A stable fraction in [0, 1).
+   */
+  function hashFraction(text) {
+    let hash = 0;
+    for (let index = 0; index < text.length; index += 1) {
+      hash = (hash * 31 + text.charCodeAt(index)) % 1000003;
+    }
+    return hash / 1000003;
+  }
+
+  /**
+   * Scores two items by their shared attributes.
+   *
+   * - A shared tag adds 1.
+   * - A shared key with a different value adds 0.25.
+   * - A shared key with the same value adds 1.
+   * - Two items with no attributes share a hidden unlabeled attribute and add 1.
+   *
+   * A higher score means a closer pair. 0 means the items share nothing.
+   *
+   * @param {Item} first
+   * @param {Item} second
+   * @returns {number} A score from 0 to the attribute count of the smaller
+   * item, counting the hidden unlabeled attribute for an item with none.
+   */
+  function similarity(first, second) {
+    let score = 0;
+    if (first.attributes.length === 0 && second.attributes.length === 0) {
+      score += 1;
+    }
+    first.attributes.forEach(function (attribute) {
+      if (attribute.kind === "tag") {
+        const shared = second.attributes.some(function (other) {
+          return other.kind === "tag" && other.value === attribute.value;
+        });
+        if (shared) {
+          score += 1;
+        }
+        return;
+      }
+      const match = second.attributes.find(function (other) {
+        return other.kind === "text" && other.key === attribute.key;
+      });
+      if (match && match.kind === "text") {
+        score += match.value === attribute.value ? 1 : 0.25;
+      }
+    });
+    return score;
+  }
+
+  /**
+   * Places live items by pulling each pair toward the distance set by its
+   * similarity score, then pushing overlapping dots apart.
+   *
+   * @param {Item[]} liveItems
+   * @returns {{x: number, y: number}[]} One point per item, centred on the origin.
+   */
+  function layoutDots(liveItems) {
+    const points = liveItems.map(function (item) {
+      const angle = hashFraction(item.id) * Math.PI * 2;
+      const radius = 40 + hashFraction(item.id + "radius") * 100;
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+    });
+    const scores = liveItems.map(function (first, firstIndex) {
+      return liveItems.map(function (second, secondIndex) {
+        return firstIndex < secondIndex ? similarity(first, second) : 0;
+      });
+    });
+
+    for (let step = 0; step < LAYOUT_STEPS; step += 1) {
+      const cooling = 1 - step / LAYOUT_STEPS;
+      for (let first = 0; first < points.length; first += 1) {
+        for (let second = first + 1; second < points.length; second += 1) {
+          const score = scores[first][second];
+          const target = SIMILARITY_TARGET / (1 + SIMILARITY_SLOPE * score);
+          const dx = points[second].x - points[first].x;
+          const dy = points[second].y - points[first].y;
+          const distance = Math.max(Math.hypot(dx, dy), 0.001);
+          const shift = (distance - target) * LAYOUT_PULL * cooling;
+          const stepX = (dx / distance) * shift;
+          const stepY = (dy / distance) * shift;
+          points[first].x += stepX;
+          points[first].y += stepY;
+          points[second].x -= stepX;
+          points[second].y -= stepY;
+        }
+      }
+    }
+
+    separateDots(points);
+    return centrePoints(points);
+  }
+
+  /**
+   * Pushes apart every pair closer than two radii and a gap.
+   *
+   * @param {{x: number, y: number}[]} points
+   */
+  function separateDots(points) {
+    const minimum = DOT_RADIUS * 2 + DOT_GAP;
+    for (let pass = 0; pass < SEPARATION_PASSES; pass += 1) {
+      for (let first = 0; first < points.length; first += 1) {
+        for (let second = first + 1; second < points.length; second += 1) {
+          const dx = points[second].x - points[first].x;
+          const dy = points[second].y - points[first].y;
+          const distance = Math.hypot(dx, dy);
+          if (distance >= minimum) {
+            continue;
+          }
+          const directionX = distance < 0.001
+            ? Math.cos(first + second)
+            : dx / distance;
+          const directionY = distance < 0.001
+            ? Math.sin(first + second)
+            : dy / distance;
+          const push = (minimum - distance) / 2;
+          points[first].x -= directionX * push;
+          points[first].y -= directionY * push;
+          points[second].x += directionX * push;
+          points[second].y += directionY * push;
+        }
+      }
+    }
+  }
+
+  /**
+   * @param {{x: number, y: number}[]} points
+   * @returns {{x: number, y: number}[]} The same points, moved so their middle
+   * sits at the origin.
+   */
+  function centrePoints(points) {
+    if (points.length === 0) {
+      return [];
+    }
+    let sumX = 0;
+    let sumY = 0;
+    points.forEach(function (point) {
+      sumX += point.x;
+      sumY += point.y;
+    });
+    const middleX = sumX / points.length;
+    const middleY = sumY / points.length;
+    return points.map(function (point) {
+      return { x: point.x - middleX, y: point.y - middleY };
     });
   }
 
