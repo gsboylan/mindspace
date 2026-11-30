@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindspace</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar" aria-label="Items">
+    <section class="sidebar__form" aria-label="Add an item">
+      <h1 class="app__title">Mindspace</h1>
+      <p class="sidebar__hint">Add your first item to the space.</p>
+    </section>
+
+    <section class="sidebar__list" aria-label="Item list">
+      <ol class="item-list" id="item-list"></ol>
+      <p class="empty-note" id="list-empty">No items yet.</p>
+    </section>
+  </aside>
+
+  <div class="main">
+
+    <header class="topbar" aria-label="View">
+      <span class="topbar__label">View</span>
+    </header>
+
+    <main class="space" id="space" aria-label="Item space">
+      <p class="empty-note" id="space-empty">Nothing to show yet.</p>
+    </main>
+
+  </div>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
