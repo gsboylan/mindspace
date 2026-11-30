@@ -26,6 +26,7 @@
   const DOT_GAP = 8;
   const SIMILARITY_TARGET = 400;
   const SIMILARITY_SLOPE = 2;
+  const HUE_PER_PIXEL = 0.4;
   const LAYOUT_STEPS = 400;
   const LAYOUT_PULL = 0.05;
   const SEPARATION_PASSES = 20;
@@ -238,7 +239,9 @@
   }
 
   /**
-   * Draws one dot per live item. Each dot carries the item name as a native tooltip.
+   * Draws one dot per live item. A dot's hue follows its place in the space, and
+   * an item with no attributes is grey. Each dot carries the item name as a
+   * native tooltip.
    */
   function renderSpace() {
     const liveItems = items.filter(function (item) {
@@ -253,11 +256,20 @@
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
     liveItems.forEach(function (item, index) {
+      const position = positions[index];
       const dot = document.createElementNS(SVG_NAMESPACE, "circle");
       dot.setAttribute("class", "dot");
       dot.setAttribute("r", String(DOT_RADIUS));
-      dot.setAttribute("cx", String(middleX + positions[index].x));
-      dot.setAttribute("cy", String(middleY + positions[index].y));
+      dot.setAttribute("cx", String(middleX + position.x));
+      dot.setAttribute("cy", String(middleY + position.y));
+
+      if (item.attributes.length === 0) {
+        dot.style.setProperty("--dot-saturation", "0%");
+      } else {
+        const hueOffset = (position.x + position.y) * HUE_PER_PIXEL;
+        const hue = ((hueOffset % 360) + 360) % 360;
+        dot.style.setProperty("--dot-hue", hue.toFixed(1));
+      }
 
       const name = document.createElementNS(SVG_NAMESPACE, "title");
       name.textContent = item.name;
