@@ -13,7 +13,8 @@
   --danger: #a3231c;
   --dot-hue: 0;
   --dot-saturation: 95%;
-  --dot-lightness: 34%;
+  --dot-light-from: 64%;
+  --dot-light-to: 20%;
 
   --sidebar-width: 20rem;
   --topbar-height: 2.75rem;
@@ -26,7 +27,8 @@
     --background: #16161a;
     --panel: #1e1e23;
     --space-background: #121216;
-    --dot-lightness: 72%;
+    --dot-light-from: 94%;
+    --dot-light-to: 30%;
     --text: #f1f0ee;
     --muted: #a5a3a0;
     --line: #34343b;
@@ -418,7 +420,11 @@ body {
 }
 
 .dot {
-  fill: hsl(var(--dot-hue) var(--dot-saturation) var(--dot-lightness));
+  fill: hsl(
+    var(--dot-hue)
+    var(--dot-saturation)
+    calc(var(--dot-light-from) + (var(--dot-light-to) - var(--dot-light-from)) * var(--dot-light-fraction, 0))
+  );
 }
 
 :focus-visible {
