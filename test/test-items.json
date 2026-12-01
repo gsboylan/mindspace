@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "a",
+      "name": "Tax return",
+      "description": "Gather the receipts and file before the deadline.",
+      "state": "live",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "attributes": [
+        { "kind": "tag", "value": "home" },
+        { "kind": "tag", "value": "urgent" },
+        { "kind": "text", "key": "size", "value": "large" }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "Dentist",
+      "description": "",
+      "state": "live",
+      "createdAt": "2026-01-02T00:00:00.000Z",
+      "attributes": [
+        { "kind": "tag", "value": "home" },
+        { "kind": "text", "key": "size", "value": "small" }
+      ]
+    },
+    {
+      "id": "c",
+      "name": "Read the docs",
+      "description": "",
+      "state": "live",
+      "createdAt": "2026-01-03T00:00:00.000Z",
+      "attributes": [
+        { "kind": "tag", "value": "work" }
+      ]
+    },
+    {
+      "id": "d",
+      "name": "Call Sam",
+      "description": "",
+      "state": "live",
+      "createdAt": "2026-01-04T00:00:00.000Z",
+      "attributes": []
+    }
+  ]
+}

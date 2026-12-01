@@ -1,6 +1,6 @@
 // @ts-check
 
-(function () {
+(function() {
   "use strict";
 
   /**
@@ -41,14 +41,14 @@
       /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
     descriptionInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-        "item-description",
-      )),
+      "item-description",
+    )),
     tagsInput:
       /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
     attributesInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-        "item-attributes",
-      )),
+      "item-attributes",
+    )),
     formError:
       /** @type {HTMLElement} */ (document.getElementById("form-error")),
     attributeError:
@@ -59,6 +59,16 @@
       /** @type {HTMLElement} */ (document.getElementById("list-empty")),
     clearItems:
       /** @type {HTMLButtonElement} */ (document.getElementById("clear-items")),
+    importButton: /** @type {HTMLButtonElement} */ (document.getElementById(
+      "import-items",
+    )),
+    importFile:
+      /** @type {HTMLInputElement} */ (document.getElementById("import-file")),
+    importError:
+      /** @type {HTMLElement} */ (document.getElementById("import-error")),
+    exportButton: /** @type {HTMLButtonElement} */ (document.getElementById(
+      "export-items",
+    )),
     spaceEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("space-empty")),
     space: /** @type {HTMLElement} */ (document.getElementById("space")),
@@ -69,8 +79,8 @@
       /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
     storageNoticeDismiss:
       /** @type {HTMLButtonElement} */ (document.getElementById(
-        "storage-notice-dismiss",
-      )),
+      "storage-notice-dismiss",
+    )),
     popup: /** @type {HTMLElement} */ (document.getElementById("item-popup")),
     popupClose: /** @type {HTMLButtonElement} */ (document.getElementById(
       "item-popup-close",
@@ -223,7 +233,7 @@
   function renderList() {
     elements.itemList.replaceChildren();
 
-    items.forEach(function (item) {
+    items.forEach(function(item) {
       const row = document.createElement("li");
       row.className = "item-list__row";
       row.dataset.itemId = item.id;
@@ -265,7 +275,7 @@
       cross.setAttribute("d", "M2 2 10 10M10 2 2 10");
       deleteIcon.append(cross);
       deleteButton.append(deleteIcon);
-      deleteButton.addEventListener("click", function () {
+      deleteButton.addEventListener("click", function() {
         deleteItem(item.id);
       });
 
@@ -283,7 +293,7 @@
    * @param {string} itemId
    */
   function deleteItem(itemId) {
-    const index = items.findIndex(function (item) {
+    const index = items.findIndex(function(item) {
       return item.id === itemId;
     });
     if (index === -1) {
@@ -320,12 +330,70 @@
   }
 
   /**
+   * Downloads the item list as a JSON file.
+   */
+  function exportItems() {
+    const payload = JSON.stringify(
+      { version: STORAGE_VERSION, items: items },
+      null,
+      2,
+    );
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mindspace-items.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Replaces the contents of the item list with the content from the selected export file.
+   *
+   * Raises an error if an item list can't be read from the file.
+   *
+   * @param {File} file
+   */
+  function importItems(file) {
+    elements.importError.textContent = "";
+
+    file.text().then(function(text) {
+      /** @type {unknown} */
+      let storedDocument = null;
+      try {
+        storedDocument = JSON.parse(text);
+      } catch {
+        elements.importError.textContent = "Failed to parse file.";
+        return;
+      }
+
+      if (!isStoredDocument(storedDocument)) {
+        elements.importError.textContent =
+          "Failed to read saved Mindspace layout.";
+        return;
+      }
+
+      const question = "Replace all " + items.length + " items with the " +
+        storedDocument.items.length + " items from the selected file?";
+      if (!confirm(question)) {
+        return;
+      }
+
+      items.length = 0;
+      items.push(...storedDocument.items);
+      saveItems();
+      renderList();
+      renderSpace();
+    });
+  }
+
+  /**
    * Draws one dot per live item. A dot's hue follows its place in the space. An
    * item with no attributes is grey. Hovering a dot shows the item details and
    * clicking it keeps the panel open.
    */
   function renderSpace() {
-    const liveItems = items.filter(function (item) {
+    const liveItems = items.filter(function(item) {
       return item.state === "live";
     });
     const bounds = elements.space.getBoundingClientRect();
@@ -337,7 +405,7 @@
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
-    liveItems.forEach(function (item, index) {
+    liveItems.forEach(function(item, index) {
       const position = positions[index];
       const dot = document.createElementNS(SVG_NAMESPACE, "circle");
       dot.setAttribute("class", "dot");
@@ -353,19 +421,19 @@
         dot.style.setProperty("--dot-hue", hue.toFixed(1));
       }
 
-      dot.addEventListener("pointerenter", function () {
+      dot.addEventListener("pointerenter", function() {
         if (pinnedItemId === null) {
           showPopup(item, dot);
         }
       });
 
-      dot.addEventListener("pointerleave", function () {
+      dot.addEventListener("pointerleave", function() {
         if (pinnedItemId === null) {
           closePopup();
         }
       });
 
-      dot.addEventListener("click", function () {
+      dot.addEventListener("click", function() {
         pinnedItemId = item.id;
         showPopup(item, dot);
       });
@@ -386,7 +454,7 @@
     elements.popupDescription.hidden = !item.description;
 
     elements.popupAttributes.replaceChildren();
-    item.attributes.forEach(function (attribute) {
+    item.attributes.forEach(function(attribute) {
       const entry = document.createElement("li");
       entry.className = "popup__attribute";
       entry.textContent = formatAttribute(attribute);
@@ -447,9 +515,9 @@
     if (first.attributes.length === 0 && second.attributes.length === 0) {
       score += 1;
     }
-    first.attributes.forEach(function (attribute) {
+    first.attributes.forEach(function(attribute) {
       if (attribute.kind === "tag") {
-        const shared = second.attributes.some(function (other) {
+        const shared = second.attributes.some(function(other) {
           return other.kind === "tag" && other.value === attribute.value;
         });
         if (shared) {
@@ -457,7 +525,7 @@
         }
         return;
       }
-      const match = second.attributes.find(function (other) {
+      const match = second.attributes.find(function(other) {
         return other.kind === "text" && other.key === attribute.key;
       });
       if (match && match.kind === "text") {
@@ -475,13 +543,13 @@
    * @returns {{x: number, y: number}[]} One point per item, centred on the origin.
    */
   function layoutDots(liveItems) {
-    const points = liveItems.map(function (item) {
+    const points = liveItems.map(function(item) {
       const angle = hashFraction(item.id) * Math.PI * 2;
       const radius = 40 + hashFraction(item.id + "radius") * 100;
       return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     });
-    const scores = liveItems.map(function (first, firstIndex) {
-      return liveItems.map(function (second, secondIndex) {
+    const scores = liveItems.map(function(first, firstIndex) {
+      return liveItems.map(function(second, secondIndex) {
         return firstIndex < secondIndex ? similarity(first, second) : 0;
       });
     });
@@ -553,13 +621,13 @@
     }
     let sumX = 0;
     let sumY = 0;
-    points.forEach(function (point) {
+    points.forEach(function(point) {
       sumX += point.x;
       sumY += point.y;
     });
     const middleX = sumX / points.length;
     const middleY = sumY / points.length;
-    return points.map(function (point) {
+    return points.map(function(point) {
       return { x: point.x - middleX, y: point.y - middleY };
     });
   }
@@ -575,7 +643,7 @@
     /** @type {Record<string, boolean>} */
     const seen = Object.create(null);
 
-    return raw.split(",").reduce(function (tags, part) {
+    return raw.split(",").reduce(function(tags, part) {
       const tag = part.trim();
       if (!tag || seen[tag]) {
         return tags;
@@ -583,7 +651,7 @@
       seen[tag] = true;
       tags.push({ kind: "tag", value: tag });
       return tags;
-    }, /** @type {Attribute[]} */ ([]));
+    }, /** @type {Attribute[]} */([]));
   }
 
   /**
@@ -726,7 +794,7 @@
   elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
   elements.popupClose.addEventListener("click", closePopup);
-  document.addEventListener("click", function (event) {
+  document.addEventListener("click", function(event) {
     const target = event.target;
     if (elements.popup.hidden || !(target instanceof Node)) {
       return;
@@ -737,6 +805,19 @@
     closePopup();
   });
   elements.clearItems.addEventListener("click", clearItems);
+  elements.exportButton.addEventListener("click", exportItems);
+  elements.importButton.addEventListener("click", function() {
+    elements.importFile.click();
+  });
+  elements.importFile.addEventListener("change", function() {
+    const file = elements.importFile.files
+      ? elements.importFile.files[0]
+      : null;
+    if (file) {
+      importItems(file);
+    }
+    elements.importFile.value = "";
+  });
   renderList();
   renderSpace();
 })();

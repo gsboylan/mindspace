@@ -40,7 +40,13 @@
     </div>
 
     <div class="sidebar__dock">
-      <button class="sidebar__dock-button" id="clear-items" type="button">Clear</button>
+      <p class="sidebar__dock-error" id="import-error" role="alert"></p>
+      <div class="sidebar__dock-actions">
+        <button class="sidebar__dock-button" id="import-items" type="button">Import</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+        <button class="sidebar__dock-button" id="export-items" type="button">Export</button>
+        <button class="sidebar__dock-button" id="clear-items" type="button">Clear</button>
+      </div>
     </div>
   </aside>
 
