@@ -10,32 +10,38 @@
 <div class="app">
 
   <aside class="sidebar" aria-label="Items">
-    <p class="notice" id="storage-notice" role="status" hidden>
-      Saved data could not be read. The list starts empty, and the unreadable data is kept in storage.
-      <button class="notice__dismiss" id="storage-notice-dismiss" type="button">Dismiss</button>
-    </p>
-    <section class="sidebar__form" aria-label="Add an item">
-      <h1 class="app__title">Mindspace</h1>
-      <p class="sidebar__hint">Add your first item to the space.</p>
-      <form class="item-form" id="item-form">
-        <label class="item-form__label" for="item-name">Name</label>
-        <input class="item-form__input" id="item-name" type="text" autocomplete="off">
-        <label class="item-form__label" for="item-description">Description</label>
-        <textarea class="item-form__input item-form__multiline" id="item-description" rows="2"></textarea>
-        <p class="item-form__error" id="form-error" role="alert"></p>
-        <label class="item-form__label" for="item-tags">Tags</label>
-        <input class="item-form__input" id="item-tags" type="text" autocomplete="off" placeholder="tag, tag, tag">
-        <label class="item-form__label" for="item-attributes">Attributes</label>
-        <textarea class="item-form__input item-form__multiline" id="item-attributes" rows="4" placeholder="key: value"></textarea>
-        <p class="item-form__error" id="attribute-error" role="alert"></p>
-        <button class="item-form__button" type="submit">Add item</button>
-      </form>
-    </section>
+    <div class="sidebar__scroll">
+      <p class="notice" id="storage-notice" role="status" hidden>
+        Saved data could not be read. The list starts empty, and the unreadable data is kept in storage.
+        <button class="notice__dismiss" id="storage-notice-dismiss" type="button">Dismiss</button>
+      </p>
+      <section class="sidebar__form" aria-label="Add an item">
+        <h1 class="app__title">Mindspace</h1>
+        <p class="sidebar__hint">Add your first item to the space.</p>
+        <form class="item-form" id="item-form">
+          <label class="item-form__label" for="item-name">Name</label>
+          <input class="item-form__input" id="item-name" type="text" autocomplete="off">
+          <label class="item-form__label" for="item-description">Description</label>
+          <textarea class="item-form__input item-form__multiline" id="item-description" rows="2"></textarea>
+          <p class="item-form__error" id="form-error" role="alert"></p>
+          <label class="item-form__label" for="item-tags">Tags</label>
+          <input class="item-form__input" id="item-tags" type="text" autocomplete="off" placeholder="tag, tag, tag">
+          <label class="item-form__label" for="item-attributes">Attributes</label>
+          <textarea class="item-form__input item-form__multiline" id="item-attributes" rows="4" placeholder="key: value"></textarea>
+          <p class="item-form__error" id="attribute-error" role="alert"></p>
+          <button class="item-form__button" type="submit">Add item</button>
+        </form>
+      </section>
 
-    <section class="sidebar__list" aria-label="Item list">
-      <ol class="item-list" id="item-list"></ol>
-      <p class="empty-note" id="list-empty">No items yet.</p>
-    </section>
+      <section class="sidebar__list" aria-label="Item list">
+        <ol class="item-list" id="item-list"></ol>
+        <p class="empty-note" id="list-empty">No items yet.</p>
+      </section>
+    </div>
+
+    <div class="sidebar__dock">
+      <button class="sidebar__dock-button" id="clear-items" type="button">Clear</button>
+    </div>
   </aside>
 
   <div class="main">

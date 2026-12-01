@@ -54,6 +54,8 @@
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
     listEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("list-empty")),
+    clearItems:
+      /** @type {HTMLButtonElement} */ (document.getElementById("clear-items")),
     spaceEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("space-empty")),
     space: /** @type {HTMLElement} */ (document.getElementById("space")),
@@ -257,6 +259,7 @@
     });
 
     elements.listEmptyNote.hidden = items.length > 0;
+    elements.clearItems.disabled = items.length === 0;
   }
 
   /**
@@ -277,6 +280,25 @@
     }
 
     items.splice(index, 1);
+    saveItems();
+    renderList();
+    renderSpace();
+  }
+
+  /**
+   * Removes every item. Prompts for confirmation first.
+   */
+  function clearItems() {
+    if (items.length === 0) {
+      return;
+    }
+
+    const noun = items.length === 1 ? "item" : "items";
+    if (!confirm("Delete all " + items.length + " " + noun + "?")) {
+      return;
+    }
+
+    items.length = 0;
     saveItems();
     renderList();
     renderSpace();
@@ -633,6 +655,7 @@
   elements.descriptionInput.addEventListener("keydown", submitOnControlEnter);
   elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
+  elements.clearItems.addEventListener("click", clearItems);
   renderList();
   renderSpace();
 })();
