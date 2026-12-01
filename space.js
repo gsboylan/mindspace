@@ -75,12 +75,35 @@
   }
 
   /**
-   * Begins a drag. Ignores secondary buttons and presses on the zoom control.
+   * @param {EventTarget | null} target
+   * @returns {boolean} Whether the target is a dot.
+   */
+  function isDot(target) {
+    return target instanceof Element && target.classList.contains("dot");
+  }
+
+  /**
+   * @param {EventTarget | null} target
+   * @returns {boolean} Whether the target sits inside the details panel.
+   */
+  function isPopup(target) {
+    return target instanceof Element && target.closest(".popup") !== null;
+  }
+
+  /**
+   * Begins a drag. Ignores secondary buttons, the zoom control, dots and the
+   * details panel.
+   *
+   * Capturing the pointer on the space would retarget the click away from the
+   * pressed element, so a press on a dot or the panel leaves the pointer alone.
    *
    * @param {PointerEvent} event
    */
   function startPan(event) {
-    if (event.button !== 0 || isControl(event.target)) {
+    if (
+      event.button !== 0 || isControl(event.target) || isDot(event.target) ||
+      isPopup(event.target)
+    ) {
       return;
     }
     panPointerId = event.pointerId;

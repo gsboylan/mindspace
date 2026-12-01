@@ -1,6 +1,6 @@
 // @ts-check
 
-(function() {
+(function () {
   "use strict";
 
   /**
@@ -20,6 +20,9 @@
   /** @type {Item[]} */
   const items = [];
 
+  /** @type {string | null} */
+  let pinnedItemId = null;
+
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 6;
@@ -38,14 +41,14 @@
       /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
     descriptionInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-      "item-description",
-    )),
+        "item-description",
+      )),
     tagsInput:
       /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
     attributesInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
-      "item-attributes",
-    )),
+        "item-attributes",
+      )),
     formError:
       /** @type {HTMLElement} */ (document.getElementById("form-error")),
     attributeError:
@@ -66,7 +69,19 @@
       /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
     storageNoticeDismiss:
       /** @type {HTMLButtonElement} */ (document.getElementById(
-      "storage-notice-dismiss",
+        "storage-notice-dismiss",
+      )),
+    popup: /** @type {HTMLElement} */ (document.getElementById("item-popup")),
+    popupClose: /** @type {HTMLButtonElement} */ (document.getElementById(
+      "item-popup-close",
+    )),
+    popupName:
+      /** @type {HTMLElement} */ (document.getElementById("item-popup-name")),
+    popupDescription: /** @type {HTMLElement} */ (document.getElementById(
+      "item-popup-description",
+    )),
+    popupAttributes: /** @type {HTMLUListElement} */ (document.getElementById(
+      "item-popup-attributes",
     )),
   };
 
@@ -208,7 +223,7 @@
   function renderList() {
     elements.itemList.replaceChildren();
 
-    items.forEach(function(item) {
+    items.forEach(function (item) {
       const row = document.createElement("li");
       row.className = "item-list__row";
       row.dataset.itemId = item.id;
@@ -250,7 +265,7 @@
       cross.setAttribute("d", "M2 2 10 10M10 2 2 10");
       deleteIcon.append(cross);
       deleteButton.append(deleteIcon);
-      deleteButton.addEventListener("click", function() {
+      deleteButton.addEventListener("click", function () {
         deleteItem(item.id);
       });
 
@@ -268,7 +283,7 @@
    * @param {string} itemId
    */
   function deleteItem(itemId) {
-    const index = items.findIndex(function(item) {
+    const index = items.findIndex(function (item) {
       return item.id === itemId;
     });
     if (index === -1) {
@@ -305,23 +320,24 @@
   }
 
   /**
-   * Draws one dot per live item. A dot's hue follows its place in the space.
-   * An item with no attributes is grey. Each dot carries the item name as a
-   * native tooltip.
+   * Draws one dot per live item. A dot's hue follows its place in the space. An
+   * item with no attributes is grey. Hovering a dot shows the item details and
+   * clicking it keeps the panel open.
    */
   function renderSpace() {
-    const liveItems = items.filter(function(item) {
+    const liveItems = items.filter(function (item) {
       return item.state === "live";
     });
     const bounds = elements.space.getBoundingClientRect();
     const middleX = bounds.width / 2;
     const middleY = bounds.height / 2;
     const positions = layoutDots(liveItems);
-
+    pinnedItemId = null;
+    elements.popup.hidden = true;
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
-    liveItems.forEach(function(item, index) {
+    liveItems.forEach(function (item, index) {
       const position = positions[index];
       const dot = document.createElementNS(SVG_NAMESPACE, "circle");
       dot.setAttribute("class", "dot");
@@ -337,12 +353,66 @@
         dot.style.setProperty("--dot-hue", hue.toFixed(1));
       }
 
-      const name = document.createElementNS(SVG_NAMESPACE, "title");
-      name.textContent = item.name;
-      dot.append(name);
+      dot.addEventListener("pointerenter", function () {
+        if (pinnedItemId === null) {
+          showPopup(item, dot);
+        }
+      });
+
+      dot.addEventListener("pointerleave", function () {
+        if (pinnedItemId === null) {
+          closePopup();
+        }
+      });
+
+      dot.addEventListener("click", function () {
+        pinnedItemId = item.id;
+        showPopup(item, dot);
+      });
 
       elements.world.append(dot);
     });
+  }
+
+  /**
+   * Shows the details panel beside a dot.
+   *
+   * @param {Item} item
+   * @param {SVGCircleElement} dot
+   */
+  function showPopup(item, dot) {
+    elements.popupName.textContent = item.name;
+    elements.popupDescription.textContent = item.description;
+    elements.popupDescription.hidden = !item.description;
+
+    elements.popupAttributes.replaceChildren();
+    item.attributes.forEach(function (attribute) {
+      const entry = document.createElement("li");
+      entry.className = "popup__attribute";
+      entry.textContent = formatAttribute(attribute);
+      elements.popupAttributes.append(entry);
+    });
+    elements.popupAttributes.hidden = item.attributes.length === 0;
+
+    elements.popup.hidden = false;
+
+    const spaceBounds = elements.space.getBoundingClientRect();
+    const dotBounds = dot.getBoundingClientRect();
+    const left = dotBounds.right - spaceBounds.left + 12;
+    const top = dotBounds.top - spaceBounds.top;
+    const maxLeft = spaceBounds.width - elements.popup.offsetWidth - 8;
+    const maxTop = spaceBounds.height - elements.popup.offsetHeight - 8;
+
+    elements.popup.style.left = Math.max(8, Math.min(left, maxLeft)) + "px";
+    elements.popup.style.top = Math.max(8, Math.min(top, maxTop)) + "px";
+  }
+
+  /**
+   * Hides the details panel and lets the next hover replace it.
+   */
+  function closePopup() {
+    pinnedItemId = null;
+    elements.popup.hidden = true;
   }
 
   /**
@@ -377,9 +447,9 @@
     if (first.attributes.length === 0 && second.attributes.length === 0) {
       score += 1;
     }
-    first.attributes.forEach(function(attribute) {
+    first.attributes.forEach(function (attribute) {
       if (attribute.kind === "tag") {
-        const shared = second.attributes.some(function(other) {
+        const shared = second.attributes.some(function (other) {
           return other.kind === "tag" && other.value === attribute.value;
         });
         if (shared) {
@@ -387,7 +457,7 @@
         }
         return;
       }
-      const match = second.attributes.find(function(other) {
+      const match = second.attributes.find(function (other) {
         return other.kind === "text" && other.key === attribute.key;
       });
       if (match && match.kind === "text") {
@@ -405,13 +475,13 @@
    * @returns {{x: number, y: number}[]} One point per item, centred on the origin.
    */
   function layoutDots(liveItems) {
-    const points = liveItems.map(function(item) {
+    const points = liveItems.map(function (item) {
       const angle = hashFraction(item.id) * Math.PI * 2;
       const radius = 40 + hashFraction(item.id + "radius") * 100;
       return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     });
-    const scores = liveItems.map(function(first, firstIndex) {
-      return liveItems.map(function(second, secondIndex) {
+    const scores = liveItems.map(function (first, firstIndex) {
+      return liveItems.map(function (second, secondIndex) {
         return firstIndex < secondIndex ? similarity(first, second) : 0;
       });
     });
@@ -483,13 +553,13 @@
     }
     let sumX = 0;
     let sumY = 0;
-    points.forEach(function(point) {
+    points.forEach(function (point) {
       sumX += point.x;
       sumY += point.y;
     });
     const middleX = sumX / points.length;
     const middleY = sumY / points.length;
-    return points.map(function(point) {
+    return points.map(function (point) {
       return { x: point.x - middleX, y: point.y - middleY };
     });
   }
@@ -505,7 +575,7 @@
     /** @type {Record<string, boolean>} */
     const seen = Object.create(null);
 
-    return raw.split(",").reduce(function(tags, part) {
+    return raw.split(",").reduce(function (tags, part) {
       const tag = part.trim();
       if (!tag || seen[tag]) {
         return tags;
@@ -513,7 +583,7 @@
       seen[tag] = true;
       tags.push({ kind: "tag", value: tag });
       return tags;
-    }, /** @type {Attribute[]} */([]));
+    }, /** @type {Attribute[]} */ ([]));
   }
 
   /**
@@ -568,7 +638,7 @@
 
   /**
    * Validates the name and the attributes. On a failure, shows the message and leaves
-   * every field as typed. On success, adds the item, clears the form, and focuses the
+   * every field as typed. On success, adds the item, clears the form and focuses the
    * name field.
    *
    * @param {SubmitEvent} event
@@ -655,6 +725,17 @@
   elements.descriptionInput.addEventListener("keydown", submitOnControlEnter);
   elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
+  elements.popupClose.addEventListener("click", closePopup);
+  document.addEventListener("click", function (event) {
+    const target = event.target;
+    if (elements.popup.hidden || !(target instanceof Node)) {
+      return;
+    }
+    if (elements.popup.contains(target) || elements.world.contains(target)) {
+      return;
+    }
+    closePopup();
+  });
   elements.clearItems.addEventListener("click", clearItems);
   renderList();
   renderSpace();
