@@ -126,6 +126,16 @@ body {
   list-style: none;
 }
 
+.add-item__summary {
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.875rem;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+
 .item-form {
   display: grid;
   gap: 0.25rem;
