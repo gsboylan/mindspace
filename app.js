@@ -295,6 +295,7 @@
 
     elements.listEmptyNote.hidden = items.length > 0;
     elements.clearItems.disabled = items.length === 0;
+    elements.exportButton.disabled = items.length === 0;
   }
 
   /**
@@ -359,6 +360,7 @@
 
   /**
    * Replaces the contents of the item list with the content from the selected export file.
+   * An empty list is replaced without asking.
    *
    * Raises an error if an item list can't be read from the file.
    *
@@ -383,10 +385,12 @@
         return;
       }
 
-      const question = "Replace all " + items.length + " items with the " +
-        storedDocument.items.length + " items from the selected file?";
-      if (!confirm(question)) {
-        return;
+      if (items.length > 0) {
+        const question = "Replace all " + items.length + " items with the " +
+          storedDocument.items.length + " items from the selected file?";
+        if (!confirm(question)) {
+          return;
+        }
       }
 
       items.length = 0;
