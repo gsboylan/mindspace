@@ -41,9 +41,16 @@
                 <datalist id="item-tags-suggestions"></datalist>
                 <label class="item-form__label"
                   for="item-attributes">Attributes</label>
-                <textarea class="item-form__input item-form__multiline"
-                  id="item-attributes" rows="4"
-                  placeholder="key: value"></textarea>
+                <div class="tag-field">
+                  <ul class="tag-field__chips" id="item-attributes-chips"></ul>
+                  <div class="tag-field__entry">
+                    <input class="item-form__input" id="item-attributes"
+                      type="text" autocomplete="off"
+                      placeholder="key: value">
+                    <span class="tag-field__ghost" id="item-attributes-ghost"
+                      aria-hidden="true"></span>
+                  </div>
+                </div>
                 <p class="item-form__error" id="attribute-error"
                   role="alert"></p>
                 <button class="item-form__button" type="submit">Add</button>
@@ -116,9 +123,18 @@
               <datalist id="item-popup-tags-suggestions"></datalist>
               <label class="item-form__label"
                 for="item-popup-attributes-input">Attributes</label>
-              <textarea class="item-form__input item-form__multiline"
-                id="item-popup-attributes-input" rows="4"
-                placeholder="key: value"></textarea>
+              <div class="tag-field">
+                <ul class="tag-field__chips"
+                  id="item-popup-attributes-chips"></ul>
+                <div class="tag-field__entry">
+                  <input class="item-form__input"
+                    id="item-popup-attributes-input" type="text"
+                    autocomplete="off" placeholder="key: value">
+                  <span class="tag-field__ghost"
+                    id="item-popup-attributes-ghost"
+                    aria-hidden="true"></span>
+                </div>
+              </div>
               <p class="item-form__error" id="item-popup-attribute-error"
                 role="alert"></p>
               <button class="popup__save" type="submit">Save</button>

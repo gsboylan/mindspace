@@ -44,7 +44,7 @@
   /// Number of spring force cycles to evaluate
   const LAYOUT_STEPS = 10;
   /// Number of separation passes to run each round.
-  /// 1 is not enough to prevent dots from landing too close, but after 2 returns diminish
+  /// 1 is not enough to prevent dots from landing too close. Returns diminish after 2.
   const SEPARATION_PASS_LIMIT = 3;
   /// How much of the distance from the spring force destination should be closed each cycle
   const LAYOUT_PULL_PCT = 25;
@@ -73,10 +73,15 @@
       /** @type {HTMLDataListElement} */ (document.getElementById(
         "item-tags-suggestions",
       )),
-    attributesInput:
-      /** @type {HTMLTextAreaElement} */ (document.getElementById(
-        "item-attributes",
-      )),
+    attributesInput: /** @type {HTMLInputElement} */ (document.getElementById(
+      "item-attributes",
+    )),
+    attributesChips: /** @type {HTMLUListElement} */ (document.getElementById(
+      "item-attributes-chips",
+    )),
+    attributesGhost: /** @type {HTMLElement} */ (document.getElementById(
+      "item-attributes-ghost",
+    )),
     formError:
       /** @type {HTMLElement} */ (document.getElementById("form-error")),
     attributeError:
@@ -148,9 +153,16 @@
         "item-popup-tags-suggestions",
       )),
     popupAttributesInput:
-      /** @type {HTMLTextAreaElement} */ (document.getElementById(
+      /** @type {HTMLInputElement} */ (document.getElementById(
         "item-popup-attributes-input",
       )),
+    popupAttributesChips:
+      /** @type {HTMLUListElement} */ (document.getElementById(
+        "item-popup-attributes-chips",
+      )),
+    popupAttributesGhost: /** @type {HTMLElement} */ (document.getElementById(
+      "item-popup-attributes-ghost",
+    )),
     popupError:
       /** @type {HTMLElement} */ (document.getElementById("item-popup-error")),
     popupAttributeError: /** @type {HTMLElement} */ (document.getElementById(
@@ -180,6 +192,33 @@
     input: elements.popupTagsInput,
     ghost: elements.popupTagsGhost,
     tags: [],
+  };
+
+  /**
+   * @typedef {object} AttributeField
+   * @property {HTMLUListElement} list
+   * @property {HTMLInputElement} input
+   * @property {HTMLElement} ghost
+   * @property {HTMLElement} error
+   * @property {{key: string, value: string}[]} entries
+   */
+
+  /** @type {AttributeField} */
+  const createAttributes = {
+    list: elements.attributesChips,
+    input: elements.attributesInput,
+    ghost: elements.attributesGhost,
+    error: elements.attributeError,
+    entries: [],
+  };
+
+  /** @type {AttributeField} */
+  const editAttributes = {
+    list: elements.popupAttributesChips,
+    input: elements.popupAttributesInput,
+    ghost: elements.popupAttributesGhost,
+    error: elements.popupAttributeError,
+    entries: [],
   };
 
   /**
@@ -592,7 +631,7 @@
    * Shows the details panel beside a dot and leaves edit mode.
    *
    * @param {Item} item
-   * @param {SVGCircleElement | null} dot The dot to sit beside, or null to center the panel.
+   * @param {SVGCircleElement | null} dot The dot to sit beside. Null centers the panel.
    */
   function showPopup(item, dot) {
     elements.popupName.textContent = item.name;
@@ -623,13 +662,13 @@
   function startEditing(item) {
     /** @type {string[]} */
     const tags = [];
-    /** @type {string[]} */
+    /** @type {{key: string, value: string}[]} */
     const attributes = [];
     item.attributes.forEach(function (attribute) {
       if (attribute.kind === "tag") {
         tags.push(attribute.value);
       } else {
-        attributes.push(attribute.key + ": " + attribute.value);
+        attributes.push({ key: attribute.key, value: attribute.value });
       }
     });
 
@@ -637,7 +676,7 @@
     elements.popupNameInput.value = item.name;
     elements.popupDescriptionInput.value = item.description;
     setTags(editTags, tags);
-    elements.popupAttributesInput.value = attributes.join("\n");
+    setAttributes(editAttributes, attributes);
     elements.popupError.textContent = "";
     elements.popupAttributeError.textContent = "";
 
@@ -674,9 +713,9 @@
       return;
     }
 
-    const parsed = parseAttributes(elements.popupAttributesInput.value);
-    if (parsed.error !== undefined) {
-      elements.popupAttributeError.textContent = parsed.error;
+    const parsed = commitAttribute(editAttributes);
+    if (parsed !== null) {
+      elements.popupAttributeError.textContent = parsed;
       elements.popupAttributesInput.focus();
       return;
     }
@@ -684,7 +723,7 @@
     item.name = name;
     item.description = elements.popupDescriptionInput.value;
     item.attributes = fieldTags(editTags).concat(
-      parsed.attributes,
+      fieldAttributes(editAttributes),
     );
 
     saveItems();
@@ -694,7 +733,7 @@
   }
 
   /**
-   * Opens the panel for an item, in details mode or in edit mode.
+   * Opens the panel for an item in details mode or in edit mode.
    *
    * @param {string} itemId
    * @param {boolean} edit
@@ -718,7 +757,7 @@
   }
 
   /**
-   * Places the panel beside a dot, or in the middle when there is no dot.
+   * Places the panel beside a dot or in the middle when there is no dot.
    *
    * @param {SVGCircleElement | null} dot
    */
@@ -871,8 +910,8 @@
   /**
    * Places live items by repeating a spring pass and a separation pass. Each
    * spring pass pulls every pair toward the distance set by its similarity
-   * score, and pulls each dot back toward the point its attributes give it, so
-   * a new item moves the others only as far as the springs reach. Each
+   * score and pulls each dot back toward the point its attributes give it. A
+   * new item moves the others only as far as the springs reach. Each
    * separation pass pushes overlapping dots apart.
    *
    * @param {Item[]} liveItems
@@ -1070,37 +1109,57 @@
    */
   function completionFor(value) {
     const typed = value.slice(value.lastIndexOf(",") + 1).trimStart();
-    if (typed === "") {
-      return null;
-    }
-    const lower = typed.toLowerCase();
-    const tag = existingTags().find(function (candidate) {
-      return candidate.toLowerCase().startsWith(lower) &&
-        candidate.length > typed.length;
-    });
-    return tag ?? null;
+    return completeFrom(existingTags(), typed);
   }
 
   /**
-   * Shows the rest of the completing tag after the typed text, in gray.
+   * Shows the rest of the completing tag after the typed text in gray.
    *
    * @param {HTMLInputElement} input
    * @param {HTMLElement} ghost
    */
   function renderCompletion(input, ghost) {
     const tag = completionFor(input.value);
-    if (tag === null) {
+    const rest = tag === null ? "" : tag.slice(
+      input.value.slice(input.value.lastIndexOf(",") + 1).trimStart().length,
+    );
+    drawGhost(input, ghost, rest);
+  }
+
+  /**
+   * Shows the text a completion would add after the typed text in gray.
+   *
+   * @param {HTMLInputElement} input
+   * @param {HTMLElement} ghost
+   * @param {string} rest
+   */
+  function drawGhost(input, ghost, rest) {
+    if (!rest) {
       ghost.replaceChildren();
       return;
     }
     const typed = document.createElement("span");
     typed.className = "tag-field__ghost-typed";
     typed.textContent = input.value;
-    const rest = document.createElement("span");
-    rest.textContent = tag.slice(
-      input.value.slice(input.value.lastIndexOf(",") + 1).trimStart().length,
-    );
-    ghost.replaceChildren(typed, rest);
+    const untyped = document.createElement("span");
+    untyped.textContent = rest;
+    ghost.replaceChildren(typed, untyped);
+  }
+
+  /**
+   * Whether a key fills in the completion on screen. Right Arrow does so only from
+   * the end of the text. Elsewhere it moves the cursor inside the entry.
+   *
+   * @param {KeyboardEvent} event
+   * @param {HTMLInputElement} input
+   * @returns {boolean}
+   */
+  function acceptsCompletion(event, input) {
+    if (event.key === "Tab" || event.key === "Enter") {
+      return true;
+    }
+    return event.key === "ArrowRight" &&
+      input.selectionStart === input.value.length;
   }
 
   /**
@@ -1114,16 +1173,20 @@
   }
 
   /**
-   * Commits on comma or Enter. Completes on Tab or Enter while a suggestion shows.
-   * Dismisses the suggestion on Escape. Removes the last chip on Backspace in an empty
-   * field. Enter in an empty field submits the form.
+   * Commits the current entry in the field on comma or Enter.
+   * Fills in the suggestion on Tab, Enter or Right Arrow without submitting.
+   * Dismisses the suggestion on Escape.
+   * Removes the last chip on Backspace if the field is empty.
+   * Enter in an empty field submits the form.
    *
    * @param {KeyboardEvent} event
    * @param {TagField} field
    */
   function handleTagKey(event, field) {
-    const completion = completionFor(field.input.value);
-    if (completion !== null && (event.key === "Tab" || event.key === "Enter")) {
+    const completion = field.ghost.firstChild
+      ? completionFor(field.input.value)
+      : null;
+    if (completion !== null && acceptsCompletion(event, field.input)) {
       event.preventDefault();
       field.input.value = completion;
       field.ghost.replaceChildren();
@@ -1153,7 +1216,7 @@
   }
 
   /**
-   * Adds the key handling and the completion preview to one tag field. The
+   * Adds the key handling and the completion preview to the tag field. The
    * preview clears when the field loses focus.
    *
    * @param {TagField} field
@@ -1211,59 +1274,286 @@
   }
 
   /**
-   * Reads one `key: value` per line and splits each line on its first colon. Skips blank
-   * lines. Error messages number lines as typed. A value may be empty. A repeated key
-   * keeps the last value.
-   *
-   * @param {string} raw
-   * @returns {{attributes: Attribute[], error?: undefined} | {attributes?: undefined, error: string}}
+   * @returns {string[]} Every key used by a text attribute in alphabetical order.
    */
-  function parseAttributes(raw) {
-    const lines = raw.split("\n");
-    /** @type {Attribute[]} */
-    const attributes = [];
-    /** @type {Record<string, number>} */
-    const indexByKey = Object.create(null);
-
-    for (let index = 0; index < lines.length; index++) {
-      const line = lines[index].trim();
-      if (!line) {
-        continue;
-      }
-
-      const separator = line.indexOf(":");
-      if (separator === -1) {
-        return { error: "Line " + (index + 1) + ": use key: value." };
-      }
-
-      const key = line.slice(0, separator).trim();
-      if (!key) {
-        return {
-          error: "Line " + (index + 1) + ": enter a key before the colon.",
-        };
-      }
-
-      /** @type {Attribute} */
-      const attribute = {
-        kind: "text",
-        key: key,
-        value: line.slice(separator + 1).trim(),
-      };
-      if (key in indexByKey) {
-        attributes[indexByKey[key]] = attribute;
-      } else {
-        indexByKey[key] = attributes.length;
-        attributes.push(attribute);
-      }
-    }
-
-    return { attributes: attributes };
+  function existingAttributeKeys() {
+    /** @type {Set<string>} */
+    const keys = new Set();
+    items.forEach(function (item) {
+      item.attributes.forEach(function (attribute) {
+        if (attribute.kind === "text") {
+          keys.add(attribute.key);
+        }
+      });
+    });
+    return Array.from(keys).sort();
   }
 
   /**
-   * Validates the name and the attributes. On a failure, shows the message and leaves
-   * every field as typed. On success, adds the item, clears the form and focuses the
-   * name field.
+   * @param {string} key
+   * @returns {string[]} Every value used with the key in alphabetical order.
+   */
+  function existingAttributeValues(key) {
+    const lowerKey = key.toLowerCase();
+    /** @type {Set<string>} */
+    const values = new Set();
+    items.forEach(function (item) {
+      item.attributes.forEach(function (attribute) {
+        if (
+          attribute.kind === "text" && attribute.key.toLowerCase() === lowerKey
+        ) {
+          values.add(attribute.value);
+        }
+      });
+    });
+    return Array.from(values).sort();
+  }
+
+  /**
+   * Finds a candidate that extends the typed text.
+   * An exact match yields nothing so an enter keypress will submit without recompleting.
+   *
+   * @param {string[]} candidates
+   * @param {string} typed
+   * @returns {string | null} The candidate that completes the typed text, if any.
+   */
+  function completeFrom(candidates, typed) {
+    if (!typed) {
+      return null;
+    }
+    const lower = typed.toLowerCase();
+    const exact = candidates.some(function (candidate) {
+      return candidate.toLowerCase() === lower;
+    });
+    if (exact) {
+      return null;
+    }
+    const match = candidates.find(function (candidate) {
+      return candidate.toLowerCase().startsWith(lower) &&
+        candidate.length > typed.length;
+    });
+    return match ?? null;
+  }
+
+  /**
+   * Offers the completion for a typed attribute entry. The key completes before the
+   * colon and the value completes after it. Completing a key automatically inserts the colon.
+   *
+   * @param {string} value
+   * @returns {string | null} The whole entry after completion.
+   */
+  function attributeCompletion(value) {
+    const separator = value.indexOf(":");
+    if (separator === -1) {
+      const key = completeFrom(existingAttributeKeys(), value.trim());
+      return key === null ? null : key + ": ";
+    }
+    const key = value.slice(0, separator).trim();
+    const typed = value.slice(separator + 1).trimStart();
+    const match = completeFrom(existingAttributeValues(key), typed);
+    if (match === null) {
+      return null;
+    }
+    const spacing = value.slice(separator + 1, value.length - typed.length);
+    return value.slice(0, separator + 1) + (spacing || " ") + match;
+  }
+
+  /**
+   * Shows the rest of the completing entry after the typed text in gray.
+   *
+   * @param {AttributeField} field
+   */
+  function renderAttributeCompletion(field) {
+    const completion = attributeCompletion(field.input.value);
+    drawGhost(
+      field.input,
+      field.ghost,
+      completion === null ? "" : completion.slice(field.input.value.length),
+    );
+  }
+
+  /**
+   * @param {{key: string, value: string}} entry
+   * @returns {string} The entry as it should be shown in a chip.
+   */
+  function formatEntry(entry) {
+    return entry.value ? entry.key + ": " + entry.value : entry.key + ":";
+  }
+
+  /**
+   * Draws the field's attributes as chips with remove buttons.
+   *
+   * @param {AttributeField} field
+   */
+  function renderAttributeChips(field) {
+    field.list.replaceChildren();
+    field.entries.forEach(function (entry, index) {
+      const chip = document.createElement("li");
+      chip.className = "tag-chip";
+      const text = document.createElement("span");
+      text.textContent = formatEntry(entry);
+      const remove = document.createElement("button");
+      remove.className = "tag-chip__remove";
+      remove.type = "button";
+      remove.textContent = "\u00d7";
+      remove.setAttribute("aria-label", "Remove " + formatEntry(entry));
+      remove.addEventListener("click", function () {
+        removeAttribute(field, index);
+      });
+      chip.append(text, remove);
+      field.list.append(chip);
+    });
+  }
+
+  /**
+   * Adds one entry to the field. An entry with the same key is replaced.
+   *
+   * @param {AttributeField} field
+   * @param {{key: string, value: string}} entry
+   */
+  function addEntry(field, entry) {
+    const index = field.entries.findIndex(function (existing) {
+      return existing.key === entry.key;
+    });
+    if (index === -1) {
+      field.entries.push(entry);
+    } else {
+      field.entries[index] = entry;
+    }
+    renderAttributeChips(field);
+  }
+
+  /**
+   * Removes one entry from the field.
+   *
+   * @param {AttributeField} field
+   * @param {number} index
+   */
+  function removeAttribute(field, index) {
+    field.entries.splice(index, 1);
+    renderAttributeChips(field);
+  }
+
+  /**
+   * Replaces the field's entries and clears the input.
+   *
+   * @param {AttributeField} field
+   * @param {{key: string, value: string}[]} entries
+   */
+  function setAttributes(field, entries) {
+    field.entries = entries;
+    field.input.value = "";
+    renderAttributeChips(field);
+  }
+
+  /**
+   * Commits the typed entry into the field. A repeated key keeps the last value.
+   *
+   * @param {AttributeField} field
+   * @returns {string | null} The message for a refused entry or null when accepted.
+   */
+  function commitAttribute(field) {
+    const raw = field.input.value.trim();
+    if (!raw) {
+      return null;
+    }
+    const separator = raw.indexOf(":");
+    if (separator === -1) {
+      return "Use key: value.";
+    }
+    const key = raw.slice(0, separator).trim();
+    if (!key) {
+      return "Enter a key before the colon.";
+    }
+    const value = raw.slice(separator + 1).trim();
+    if (!value) {
+      return "Enter a value after the colon.";
+    }
+    addEntry(field, { key: key, value: value });
+    field.input.value = "";
+    return null;
+  }
+
+  /**
+   * Commits on Enter.
+   * Fills in the suggestion on Tab, Enter or Right Arrow while one shows.
+   * Dismisses the suggestion on Escape.
+   * Removes the last chip on Backspace if the field is empty.
+   * Enter in an empty field submits the form.
+   *
+   * @param {KeyboardEvent} event
+   * @param {AttributeField} field
+   */
+  function handleAttributeKey(event, field) {
+    const completion = field.ghost.firstChild
+      ? attributeCompletion(field.input.value)
+      : null;
+    if (completion !== null && acceptsCompletion(event, field.input)) {
+      event.preventDefault();
+      field.input.value = completion;
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Escape" && field.ghost.firstChild) {
+      event.preventDefault();
+      event.stopPropagation();
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Enter" && field.input.value.trim() === "") {
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const error = commitAttribute(field);
+      field.error.textContent = error ?? "";
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Backspace" && field.input.value === "") {
+      if (field.entries.length > 0) {
+        removeAttribute(field, field.entries.length - 1);
+      }
+    }
+  }
+
+  /**
+   * Adds the key handling and the completion preview to one attribute field. The
+   * preview clears when the field loses focus.
+   *
+   * @param {AttributeField} field
+   */
+  function wireAttributeField(field) {
+    field.input.addEventListener("keydown", function (event) {
+      handleAttributeKey(event, field);
+    });
+    field.input.addEventListener("input", function () {
+      renderAttributeCompletion(field);
+      field.error.textContent = "";
+    });
+    field.input.addEventListener("blur", function () {
+      field.ghost.replaceChildren();
+    });
+  }
+
+  /**
+   * Lists the field's committed entries as text attributes.
+   *
+   * @param {AttributeField} field
+   * @returns {Attribute[]}
+   */
+  function fieldAttributes(field) {
+    return /** @type {Attribute[]} */ (
+      field.entries.map(function (entry) {
+        return { kind: "text", key: entry.key, value: entry.value };
+      })
+    );
+  }
+
+  /**
+   * Validates the name and the attributes.
+   * On a failure: shows the message and leaves every field as typed.
+   * On a success: adds the item, clears the form, and focuses the name field.
    *
    * @param {SubmitEvent} event
    */
@@ -1277,9 +1567,9 @@
       return;
     }
 
-    const parsed = parseAttributes(elements.attributesInput.value);
-    if (parsed.error !== undefined) {
-      elements.attributeError.textContent = parsed.error;
+    const attributeError = commitAttribute(createAttributes);
+    if (attributeError !== null) {
+      elements.attributeError.textContent = attributeError;
       elements.attributesInput.focus();
       return;
     }
@@ -1291,7 +1581,7 @@
       state: "live",
       createdAt: new Date().toISOString(),
       attributes: fieldTags(createTags).concat(
-        parsed.attributes,
+        fieldAttributes(createAttributes),
       ),
     });
 
@@ -1299,6 +1589,7 @@
     elements.attributeError.textContent = "";
     elements.form.reset();
     setTags(createTags, []);
+    setAttributes(createAttributes, []);
     saveItems();
     renderList();
     renderSpace();
@@ -1311,15 +1602,6 @@
   function clearFormError() {
     if (elements.formError.textContent) {
       elements.formError.textContent = "";
-    }
-  }
-
-  /**
-   * Input handler. Clears the attribute error when the attributes text is edited.
-   */
-  function clearAttributeError() {
-    if (elements.attributeError.textContent) {
-      elements.attributeError.textContent = "";
     }
   }
 
@@ -1361,10 +1643,10 @@
   elements.form.addEventListener("submit", submitForm);
   wireTagField(createTags);
   wireTagField(editTags);
+  wireAttributeField(createAttributes);
+  wireAttributeField(editAttributes);
   elements.nameInput.addEventListener("input", clearFormError);
-  elements.attributesInput.addEventListener("input", clearAttributeError);
   elements.descriptionInput.addEventListener("keydown", submitOnControlEnter);
-  elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
   elements.popupClose.addEventListener("click", closePopup);
   elements.popupForm.addEventListener("submit", saveEdit);
@@ -1388,16 +1670,12 @@
     "keydown",
     submitPopupOnControlEnter,
   );
-  elements.popupAttributesInput.addEventListener(
-    "keydown",
-    submitPopupOnControlEnter,
-  );
   document.addEventListener("click", function (event) {
-    const target = event.target;
-    if (elements.popup.hidden || !(target instanceof Node)) {
+    if (elements.popup.hidden) {
       return;
     }
-    if (elements.popup.contains(target) || elements.world.contains(target)) {
+    const path = event.composedPath();
+    if (path.includes(elements.popup) || path.includes(elements.world)) {
       return;
     }
     closePopup();

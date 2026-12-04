@@ -95,7 +95,7 @@
    * details panel.
    *
    * Capturing the pointer on the space would retarget the click away from the
-   * pressed element, so a press on a dot or the panel leaves the pointer alone.
+   * pressed element so a press on a dot or the panel leaves the pointer alone.
    *
    * @param {PointerEvent} event
    */
