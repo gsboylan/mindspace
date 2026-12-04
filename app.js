@@ -1419,6 +1419,12 @@
       remove.addEventListener("click", function () {
         removeTag(field, tag);
       });
+      chip.addEventListener("click", function (event) {
+        const target = /** @type {Element} */ (event.target);
+        if (!target.closest(".tag-chip__remove")) {
+          yankTag(field, tag);
+        }
+      });
       chip.append(text, remove);
       field.list.append(chip);
     });
@@ -1451,6 +1457,20 @@
       field.tags.splice(index, 1);
     }
     renderTagChips(field);
+  }
+
+  /**
+   * Moves a tag out of the chips and back into the input for editing.
+   *
+   * @param {TagField} field
+   * @param {string} tag
+   */
+  function yankTag(field, tag) {
+    removeTag(field, tag);
+    field.input.value = tag;
+    field.input.setSelectionRange(tag.length, tag.length);
+    field.ghost.replaceChildren();
+    field.input.focus();
   }
 
   /**
@@ -1575,9 +1595,7 @@
       const last = field.tags[field.tags.length - 1];
       if (last !== undefined) {
         event.preventDefault();
-        removeTag(field, last);
-        field.input.value = last;
-        field.input.setSelectionRange(last.length, last.length);
+        yankTag(field, last);
       }
     }
   }
@@ -1769,6 +1787,12 @@
       remove.addEventListener("click", function () {
         removeAttribute(field, index);
       });
+      chip.addEventListener("click", function (event) {
+        const target = /** @type {Element} */ (event.target);
+        if (!target.closest(".tag-chip__remove")) {
+          yankAttribute(field, index);
+        }
+      });
       chip.append(text, remove);
       field.list.append(chip);
     });
@@ -1801,6 +1825,21 @@
   function removeAttribute(field, index) {
     field.entries.splice(index, 1);
     renderAttributeChips(field);
+  }
+
+  /**
+   * Moves an entry out of the chips and back into the input for editing.
+   *
+   * @param {AttributeField} field
+   * @param {number} index
+   */
+  function yankAttribute(field, index) {
+    const text = formatEntry(field.entries[index]);
+    removeAttribute(field, index);
+    field.input.value = text;
+    field.input.setSelectionRange(text.length, text.length);
+    field.ghost.replaceChildren();
+    field.input.focus();
   }
 
   /**
@@ -1883,10 +1922,7 @@
       const last = field.entries[field.entries.length - 1];
       if (last !== undefined) {
         event.preventDefault();
-        removeAttribute(field, field.entries.length - 1);
-        const text = formatEntry(last);
-        field.input.value = text;
-        field.input.setSelectionRange(text.length, text.length);
+        yankAttribute(field, field.entries.length - 1);
       }
     }
   }
