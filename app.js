@@ -64,6 +64,15 @@
       )),
     tagsInput:
       /** @type {HTMLInputElement} */ (document.getElementById("item-tags")),
+    tagsChips: /** @type {HTMLUListElement} */ (document.getElementById(
+      "item-tags-chips",
+    )),
+    tagsGhost:
+      /** @type {HTMLElement} */ (document.getElementById("item-tags-ghost")),
+    tagsSuggestions:
+      /** @type {HTMLDataListElement} */ (document.getElementById(
+        "item-tags-suggestions",
+      )),
     attributesInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
         "item-attributes",
@@ -128,6 +137,16 @@
     popupTagsInput: /** @type {HTMLInputElement} */ (document.getElementById(
       "item-popup-tags-input",
     )),
+    popupTagsChips: /** @type {HTMLUListElement} */ (document.getElementById(
+      "item-popup-tags-chips",
+    )),
+    popupTagsGhost: /** @type {HTMLElement} */ (document.getElementById(
+      "item-popup-tags-ghost",
+    )),
+    popupTagsSuggestions:
+      /** @type {HTMLDataListElement} */ (document.getElementById(
+        "item-popup-tags-suggestions",
+      )),
     popupAttributesInput:
       /** @type {HTMLTextAreaElement} */ (document.getElementById(
         "item-popup-attributes-input",
@@ -137,6 +156,30 @@
     popupAttributeError: /** @type {HTMLElement} */ (document.getElementById(
       "item-popup-attribute-error",
     )),
+  };
+
+  /**
+   * @typedef {object} TagField
+   * @property {HTMLUListElement} list
+   * @property {HTMLInputElement} input
+   * @property {HTMLElement} ghost
+   * @property {string[]} tags
+   */
+
+  /** @type {TagField} */
+  const createTags = {
+    list: elements.tagsChips,
+    input: elements.tagsInput,
+    ghost: elements.tagsGhost,
+    tags: [],
+  };
+
+  /** @type {TagField} */
+  const editTags = {
+    list: elements.popupTagsChips,
+    input: elements.popupTagsInput,
+    ghost: elements.popupTagsGhost,
+    tags: [],
   };
 
   /**
@@ -166,7 +209,7 @@
 
   /**
    * @param {unknown} value
-   * @returns {boolean} Whether the value has every field of an item.
+   * @returns {boolean} Whether the value has every property of an item.
    */
   function isItem(value) {
     if (typeof value !== "object" || value === null) {
@@ -356,6 +399,7 @@
     elements.listEmptyNote.hidden = items.length > 0;
     elements.clearItems.disabled = items.length === 0;
     elements.exportButton.disabled = items.length === 0;
+    renderTagSuggestions();
   }
 
   /**
@@ -592,7 +636,7 @@
     editingItemId = item.id;
     elements.popupNameInput.value = item.name;
     elements.popupDescriptionInput.value = item.description;
-    elements.popupTagsInput.value = tags.join(", ");
+    setTags(editTags, tags);
     elements.popupAttributesInput.value = attributes.join("\n");
     elements.popupError.textContent = "";
     elements.popupAttributeError.textContent = "";
@@ -639,7 +683,7 @@
 
     item.name = name;
     item.description = elements.popupDescriptionInput.value;
-    item.attributes = parseTags(elements.popupTagsInput.value).concat(
+    item.attributes = fieldTags(editTags).concat(
       parsed.attributes,
     );
 
@@ -921,6 +965,230 @@
   }
 
   /**
+   * @returns {string[]} Every tag in alphabetical order
+   */
+  function existingTags() {
+    const tags = new Set();
+    items.forEach(function (item) {
+      item.attributes.forEach(function (attribute) {
+        if (attribute.kind === "tag") {
+          tags.add(attribute.value);
+        }
+      });
+    });
+    return Array.from(tags).sort();
+  }
+
+  /**
+   * Offers every existing tag as a suggestion in both tag fields.
+   */
+  function renderTagSuggestions() {
+    const tags = existingTags();
+    [elements.tagsSuggestions, elements.popupTagsSuggestions].forEach(
+      function (list) {
+        list.replaceChildren();
+        tags.forEach(function (tag) {
+          const option = document.createElement("option");
+          option.value = tag;
+          list.append(option);
+        });
+      },
+    );
+  }
+
+  /**
+   * Draws the field's tags as chips with remove buttons.
+   *
+   * @param {TagField} field
+   */
+  function renderTagChips(field) {
+    field.list.replaceChildren();
+    field.tags.forEach(function (tag) {
+      const chip = document.createElement("li");
+      chip.className = "tag-chip";
+      const text = document.createElement("span");
+      text.textContent = tag;
+      const remove = document.createElement("button");
+      remove.className = "tag-chip__remove";
+      remove.type = "button";
+      remove.textContent = "\u00d7";
+      remove.setAttribute("aria-label", "Remove " + tag);
+      remove.addEventListener("click", function () {
+        removeTag(field, tag);
+      });
+      chip.append(text, remove);
+      field.list.append(chip);
+    });
+  }
+
+  /**
+   * Adds the tags in a typed entry to the field. A tag already in the field is skipped.
+   *
+   * @param {TagField} field
+   * @param {string} raw
+   */
+  function addTags(field, raw) {
+    parseTags(raw).forEach(function (attribute) {
+      if (!field.tags.includes(attribute.value)) {
+        field.tags.push(attribute.value);
+      }
+    });
+    renderTagChips(field);
+  }
+
+  /**
+   * Removes one tag from the field.
+   *
+   * @param {TagField} field
+   * @param {string} tag
+   */
+  function removeTag(field, tag) {
+    const index = field.tags.indexOf(tag);
+    if (index !== -1) {
+      field.tags.splice(index, 1);
+    }
+    renderTagChips(field);
+  }
+
+  /**
+   * Replaces the field's tags and clears the input.
+   *
+   * @param {TagField} field
+   * @param {string[]} tags
+   */
+  function setTags(field, tags) {
+    field.tags = tags;
+    field.input.value = "";
+    renderTagChips(field);
+  }
+
+  /**
+   * Offers a completion if possible
+   *
+   * @param {string} value
+   * @returns {string | null}
+   */
+  function completionFor(value) {
+    const typed = value.slice(value.lastIndexOf(",") + 1).trimStart();
+    if (typed === "") {
+      return null;
+    }
+    const lower = typed.toLowerCase();
+    const tag = existingTags().find(function (candidate) {
+      return candidate.toLowerCase().startsWith(lower) &&
+        candidate.length > typed.length;
+    });
+    return tag ?? null;
+  }
+
+  /**
+   * Shows the rest of the completing tag after the typed text, in gray.
+   *
+   * @param {HTMLInputElement} input
+   * @param {HTMLElement} ghost
+   */
+  function renderCompletion(input, ghost) {
+    const tag = completionFor(input.value);
+    if (tag === null) {
+      ghost.replaceChildren();
+      return;
+    }
+    const typed = document.createElement("span");
+    typed.className = "tag-field__ghost-typed";
+    typed.textContent = input.value;
+    const rest = document.createElement("span");
+    rest.textContent = tag.slice(
+      input.value.slice(input.value.lastIndexOf(",") + 1).trimStart().length,
+    );
+    ghost.replaceChildren(typed, rest);
+  }
+
+  /**
+   * Moves the typed entry into the field's tags.
+   *
+   * @param {TagField} field
+   */
+  function commitTag(field) {
+    addTags(field, field.input.value);
+    field.input.value = "";
+  }
+
+  /**
+   * Commits on comma or Enter. Completes on Tab or Enter while a suggestion shows.
+   * Dismisses the suggestion on Escape. Removes the last chip on Backspace in an empty
+   * field. Enter in an empty field submits the form.
+   *
+   * @param {KeyboardEvent} event
+   * @param {TagField} field
+   */
+  function handleTagKey(event, field) {
+    const completion = completionFor(field.input.value);
+    if (completion !== null && (event.key === "Tab" || event.key === "Enter")) {
+      event.preventDefault();
+      field.input.value = completion;
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Escape" && field.ghost.firstChild) {
+      event.preventDefault();
+      event.stopPropagation();
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Enter" && field.input.value.trim() === "") {
+      return;
+    }
+    if (event.key === "," || event.key === "Enter") {
+      event.preventDefault();
+      commitTag(field);
+      field.ghost.replaceChildren();
+      return;
+    }
+    if (event.key === "Backspace" && field.input.value === "") {
+      const last = field.tags[field.tags.length - 1];
+      if (last !== undefined) {
+        removeTag(field, last);
+      }
+    }
+  }
+
+  /**
+   * Adds the key handling and the completion preview to one tag field. The
+   * preview clears when the field loses focus.
+   *
+   * @param {TagField} field
+   */
+  function wireTagField(field) {
+    field.input.addEventListener("keydown", function (event) {
+      handleTagKey(event, field);
+    });
+    field.input.addEventListener("input", function () {
+      renderCompletion(field.input, field.ghost);
+    });
+    field.input.addEventListener("blur", function () {
+      field.ghost.replaceChildren();
+    });
+  }
+
+  /**
+   * Lists the field's committed tags (including a tag that has been entered but not chipped) as item attributes.
+   *
+   * @param {TagField} field
+   * @returns {Attribute[]}
+   */
+  function fieldTags(field) {
+    const tags = field.tags.slice();
+    parseTags(field.input.value).forEach(function (attribute) {
+      if (!tags.includes(attribute.value)) {
+        tags.push(attribute.value);
+      }
+    });
+    return /** @type {Attribute[]} */ (tags.map(function (tag) {
+      return { kind: "tag", value: tag };
+    }));
+  }
+
+  /**
    * Splits on commas and trims each entry. Drops empty entries and repeats. Keeps the
    * order of the remaining tags.
    *
@@ -1022,12 +1290,15 @@
       description: elements.descriptionInput.value,
       state: "live",
       createdAt: new Date().toISOString(),
-      attributes: parseTags(elements.tagsInput.value).concat(parsed.attributes),
+      attributes: fieldTags(createTags).concat(
+        parsed.attributes,
+      ),
     });
 
     elements.formError.textContent = "";
     elements.attributeError.textContent = "";
     elements.form.reset();
+    setTags(createTags, []);
     saveItems();
     renderList();
     renderSpace();
@@ -1088,6 +1359,8 @@
   elements.storageNotice.hidden = !stored.corrupt;
 
   elements.form.addEventListener("submit", submitForm);
+  wireTagField(createTags);
+  wireTagField(editTags);
   elements.nameInput.addEventListener("input", clearFormError);
   elements.attributesInput.addEventListener("input", clearAttributeError);
   elements.descriptionInput.addEventListener("keydown", submitOnControlEnter);

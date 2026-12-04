@@ -1,99 +1,140 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mindspace</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div class="app">
-
-  <aside class="sidebar" aria-label="Items">
-    <div class="sidebar__scroll">
-      <p class="notice" id="storage-notice" role="status" hidden>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mindspace</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar" aria-label="Items">
+        <div class="sidebar__scroll">
+          <p class="notice" id="storage-notice" role="status" hidden>
         Saved data could not be read. The list starts empty and the unreadable data is kept in storage.
         <button class="notice__dismiss" id="storage-notice-dismiss" type="button">Dismiss</button>
       </p>
-      <section class="sidebar__form" aria-label="New item">
-        <h1 class="app__title">Mindspace</h1>
-        <details class="add-item" id="add-item">
-          <summary class="add-item__summary">New item</summary>
-          <form class="item-form" id="item-form">
-          <label class="item-form__label" for="item-name">Name</label>
-          <input class="item-form__input" id="item-name" type="text" autocomplete="off">
-          <label class="item-form__label" for="item-description">Description</label>
-          <textarea class="item-form__input item-form__multiline" id="item-description" rows="2"></textarea>
-          <p class="item-form__error" id="form-error" role="alert"></p>
-          <label class="item-form__label" for="item-tags">Tags</label>
-          <input class="item-form__input" id="item-tags" type="text" autocomplete="off" placeholder="tag, tag, tag">
-          <label class="item-form__label" for="item-attributes">Attributes</label>
-          <textarea class="item-form__input item-form__multiline" id="item-attributes" rows="4" placeholder="key: value"></textarea>
-          <p class="item-form__error" id="attribute-error" role="alert"></p>
-          <button class="item-form__button" type="submit">Add</button>
-        </form>
-        </details>
-      </section>
+          <section class="sidebar__form" aria-label="New item">
+            <h1 class="app__title">Mindspace</h1>
+            <details class="add-item" id="add-item">
+              <summary class="add-item__summary">New item</summary>
+              <form class="item-form" id="item-form">
+                <label class="item-form__label" for="item-name">Name</label>
+                <input class="item-form__input" id="item-name" type="text"
+                  autocomplete="off">
+                <label class="item-form__label"
+                  for="item-description">Description</label>
+                <textarea class="item-form__input item-form__multiline"
+                  id="item-description" rows="2"></textarea>
+                <p class="item-form__error" id="form-error" role="alert"></p>
+                <label class="item-form__label" for="item-tags">Tags</label>
+                <div class="tag-field">
+                  <ul class="tag-field__chips" id="item-tags-chips"></ul>
+                  <div class="tag-field__entry">
+                    <input class="item-form__input" id="item-tags" type="text"
+                      autocomplete="off" list="item-tags-suggestions"
+                      placeholder="Add a tag">
+                    <span class="tag-field__ghost" id="item-tags-ghost"
+                      aria-hidden="true"></span>
+                  </div>
+                </div>
+                <datalist id="item-tags-suggestions"></datalist>
+                <label class="item-form__label"
+                  for="item-attributes">Attributes</label>
+                <textarea class="item-form__input item-form__multiline"
+                  id="item-attributes" rows="4"
+                  placeholder="key: value"></textarea>
+                <p class="item-form__error" id="attribute-error"
+                  role="alert"></p>
+                <button class="item-form__button" type="submit">Add</button>
+              </form>
+            </details>
+          </section>
 
-      <section class="sidebar__list" aria-label="Item list">
-        <ol class="item-list" id="item-list"></ol>
-        <p class="empty-note" id="list-empty">No items yet.</p>
-      </section>
-    </div>
-
-    <div class="sidebar__dock">
-      <p class="sidebar__dock-error" id="import-error" role="alert"></p>
-      <div class="sidebar__dock-actions">
-        <button class="sidebar__dock-button" id="import-items" type="button">Import</button>
-        <input id="import-file" type="file" accept="application/json,.json" hidden>
-        <button class="sidebar__dock-button" id="export-items" type="button">Export</button>
-        <button class="sidebar__dock-button" id="clear-items" type="button">Clear</button>
-      </div>
-    </div>
-  </aside>
-
-  <div class="main">
-
-    <header class="topbar" aria-label="View">
-      <span class="topbar__label">View</span>
-    </header>
-
-    <main class="space" id="space" aria-label="Item space">
-      <svg class="space__canvas" id="space-canvas">
-        <g id="space-world"></g>
-      </svg>
-      <section class="popup" id="item-popup" aria-label="Item details" hidden>
-        <button class="popup__close" id="item-popup-close" type="button" aria-label="Close">×</button>
-        <div class="popup__details" id="item-popup-details">
-          <h2 class="popup__name" id="item-popup-name"></h2>
-          <p class="popup__description" id="item-popup-description"></p>
-          <ul class="popup__attributes" id="item-popup-attributes"></ul>
+          <section class="sidebar__list" aria-label="Item list">
+            <ol class="item-list" id="item-list"></ol>
+            <p class="empty-note" id="list-empty">No items yet.</p>
+          </section>
         </div>
-        <form class="popup__form" id="item-popup-form" hidden>
-          <label class="item-form__label" for="item-popup-name-input">Name</label>
-          <input class="item-form__input" id="item-popup-name-input" type="text" autocomplete="off">
-          <label class="item-form__label" for="item-popup-description-input">Description</label>
-          <textarea class="item-form__input item-form__multiline" id="item-popup-description-input" rows="2"></textarea>
-          <p class="item-form__error" id="item-popup-error" role="alert"></p>
-          <label class="item-form__label" for="item-popup-tags-input">Tags</label>
-          <input class="item-form__input" id="item-popup-tags-input" type="text" autocomplete="off" placeholder="tag, tag, tag">
-          <label class="item-form__label" for="item-popup-attributes-input">Attributes</label>
-          <textarea class="item-form__input item-form__multiline" id="item-popup-attributes-input" rows="4" placeholder="key: value"></textarea>
-          <p class="item-form__error" id="item-popup-attribute-error" role="alert"></p>
-          <button class="popup__save" type="submit">Save</button>
-        </form>
-      </section>
-      <div class="space__controls">
-        <button class="space__zoom" id="zoom-in" type="button" aria-label="Zoom in">+</button>
-        <button class="space__zoom" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+
+        <div class="sidebar__dock">
+          <p class="sidebar__dock-error" id="import-error" role="alert"></p>
+          <div class="sidebar__dock-actions">
+            <button class="sidebar__dock-button" id="import-items"
+              type="button">Import</button>
+            <input id="import-file" type="file" accept="application/json,.json"
+              hidden>
+            <button class="sidebar__dock-button" id="export-items"
+              type="button">Export</button>
+            <button class="sidebar__dock-button" id="clear-items"
+              type="button">Clear</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="main">
+        <header class="topbar" aria-label="View">
+          <span class="topbar__label">View</span>
+        </header>
+
+        <main class="space" id="space" aria-label="Item space">
+          <svg class="space__canvas" id="space-canvas">
+            <g id="space-world"></g>
+          </svg>
+          <section class="popup" id="item-popup" aria-label="Item details"
+            hidden>
+            <button class="popup__close" id="item-popup-close" type="button"
+              aria-label="Close">×</button>
+            <div class="popup__details" id="item-popup-details">
+              <h2 class="popup__name" id="item-popup-name"></h2>
+              <p class="popup__description" id="item-popup-description"></p>
+              <ul class="popup__attributes" id="item-popup-attributes"></ul>
+            </div>
+            <form class="popup__form" id="item-popup-form" hidden>
+              <label class="item-form__label"
+                for="item-popup-name-input">Name</label>
+              <input class="item-form__input" id="item-popup-name-input"
+                type="text" autocomplete="off">
+              <label class="item-form__label"
+                for="item-popup-description-input">Description</label>
+              <textarea class="item-form__input item-form__multiline"
+                id="item-popup-description-input" rows="2"></textarea>
+              <p class="item-form__error" id="item-popup-error"
+                role="alert"></p>
+              <label class="item-form__label"
+                for="item-popup-tags-input">Tags</label>
+              <div class="tag-field">
+                <ul class="tag-field__chips" id="item-popup-tags-chips"></ul>
+                <div class="tag-field__entry">
+                  <input class="item-form__input" id="item-popup-tags-input"
+                    type="text" autocomplete="off"
+                    list="item-popup-tags-suggestions" placeholder="Add a tag">
+                  <span class="tag-field__ghost" id="item-popup-tags-ghost"
+                    aria-hidden="true"></span>
+                </div>
+              </div>
+              <datalist id="item-popup-tags-suggestions"></datalist>
+              <label class="item-form__label"
+                for="item-popup-attributes-input">Attributes</label>
+              <textarea class="item-form__input item-form__multiline"
+                id="item-popup-attributes-input" rows="4"
+                placeholder="key: value"></textarea>
+              <p class="item-form__error" id="item-popup-attribute-error"
+                role="alert"></p>
+              <button class="popup__save" type="submit">Save</button>
+            </form>
+          </section>
+          <div class="space__controls">
+            <button class="space__zoom" id="zoom-in" type="button"
+              aria-label="Zoom in">+</button>
+            <button class="space__zoom" id="zoom-out" type="button"
+              aria-label="Zoom out">−</button>
+          </div>
+          <p class="empty-note" id="space-empty">Nothing to show yet.</p>
+        </main>
       </div>
-      <p class="empty-note" id="space-empty">Nothing to show yet.</p>
-    </main>
-
-  </div>
-
-</div>
-<script src="space.js"></script>
-<script src="app.js"></script>
-</body>
+    </div>
+    <script src="space.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>
