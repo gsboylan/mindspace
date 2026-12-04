@@ -43,6 +43,9 @@
   const SIMILARITY_SLOPE = 1.5;
   /// Number of spring force cycles to evaluate
   const LAYOUT_STEPS = 10;
+  /// Number of separation passes to run each round.
+  /// 1 is not enough to prevent dots from landing too close, but after 2 returns diminish
+  const SEPARATION_PASS_LIMIT = 3;
   /// How much of the distance from the spring force destination should be closed each cycle
   const LAYOUT_PULL_PCT = 25;
   const HUE_START = 0;
@@ -109,8 +112,9 @@
     popupAttributes: /** @type {HTMLUListElement} */ (document.getElementById(
       "item-popup-attributes",
     )),
-    popupDetails:
-      /** @type {HTMLElement} */ (document.getElementById("item-popup-details")),
+    popupDetails: /** @type {HTMLElement} */ (document.getElementById(
+      "item-popup-details",
+    )),
     popupForm: /** @type {HTMLFormElement} */ (document.getElementById(
       "item-popup-form",
     )),
@@ -879,31 +883,39 @@
   }
 
   /**
-   * Pushes apart every pair closer than two radii and a gap.
+   * Pushes apart every pair closer than two radii and a gap. Repeats until no pair is
+   * closer.
    *
    * @param {{x: number, y: number}[]} points
    */
   function separateDots(points) {
     const minimum = DOT_RADIUS * 2 + DOT_MIN_DISTANCE;
-    for (let first = 0; first < points.length; first += 1) {
-      for (let second = first + 1; second < points.length; second += 1) {
-        const dx = points[second].x - points[first].x;
-        const dy = points[second].y - points[first].y;
-        const distance = Math.hypot(dx, dy);
-        if (distance >= minimum) {
-          continue;
+    for (let pass = 0; pass < SEPARATION_PASS_LIMIT; pass += 1) {
+      let moved = false;
+      for (let first = 0; first < points.length; first += 1) {
+        for (let second = first + 1; second < points.length; second += 1) {
+          const dx = points[second].x - points[first].x;
+          const dy = points[second].y - points[first].y;
+          const distance = Math.hypot(dx, dy);
+          if (distance >= minimum) {
+            continue;
+          }
+          moved = true;
+          const directionX = distance < 0.001
+            ? Math.cos(first + second)
+            : dx / distance;
+          const directionY = distance < 0.001
+            ? Math.sin(first + second)
+            : dy / distance;
+          const push = (minimum - distance) / 2;
+          points[first].x -= directionX * push;
+          points[first].y -= directionY * push;
+          points[second].x += directionX * push;
+          points[second].y += directionY * push;
         }
-        const directionX = distance < 0.001
-          ? Math.cos(first + second)
-          : dx / distance;
-        const directionY = distance < 0.001
-          ? Math.sin(first + second)
-          : dy / distance;
-        const push = (minimum - distance) / 2;
-        points[first].x -= directionX * push;
-        points[first].y -= directionY * push;
-        points[second].x += directionX * push;
-        points[second].y += directionY * push;
+      }
+      if (!moved) {
+        return;
       }
     }
   }
@@ -1087,7 +1099,9 @@
     if (editingItemId !== null || pinnedItemId === null) {
       return;
     }
-    if (event.target instanceof Element && event.target.closest(".popup__close")) {
+    if (
+      event.target instanceof Element && event.target.closest(".popup__close")
+    ) {
       return;
     }
     openItem(pinnedItemId, true);
