@@ -382,7 +382,7 @@
     if (attribute.kind === "tag") {
       return attribute.value;
     }
-    return attribute.key + " = " + String(attribute.value);
+    return attribute.key + ": " + String(attribute.value);
   }
 
   /**
@@ -414,9 +414,7 @@
       if (item.attributes.length > 0) {
         const attributes = document.createElement("span");
         attributes.className = "item-list__attributes";
-        attributes.textContent = item.attributes.map(formatAttribute).join(
-          ", ",
-        );
+        attributes.textContent = item.attributes.map(formatAttribute).join(", ");
         content.append(attributes);
       }
 

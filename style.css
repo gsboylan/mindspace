@@ -99,7 +99,7 @@ body {
   margin-left: 0.4rem;
   padding: 0.05rem 0.4rem;
   border: 1px solid currentColor;
-  border-radius: 0.25rem;
+  border-radius: 0.375rem;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -136,7 +136,7 @@ body {
   padding: 0.375rem 0.875rem;
   color: var(--text);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   font: inherit;
   cursor: pointer;
 }
@@ -158,7 +158,7 @@ body {
   color: var(--text);
   background: var(--background);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   font: inherit;
 }
 
@@ -221,8 +221,13 @@ body {
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 0.375rem;
   font-size: 0.8125rem;
+}
+
+.tag-chip:hover,
+.tag-chip:focus-visible {
+  border-color: var(--muted);
 }
 
 .tag-chip__remove {
@@ -235,15 +240,14 @@ body {
   color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: 50%;
-  font: inherit;
+  border-radius: 0.375rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .tag-chip__remove:hover,
 .tag-chip__remove:focus-visible {
-  color: var(--text);
+  color: var(--danger);
 }
 
 .item-form__error:empty {
@@ -257,7 +261,7 @@ body {
   color: var(--accent-text);
   background: var(--accent);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -291,7 +295,7 @@ body {
   height: 1.5rem;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 0.25rem;
+  border-radius: 0.375rem;
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -331,6 +335,7 @@ body {
   flex: none;
   display: flex;
   flex-direction: column;
+  align-items:center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   background: var(--panel);
@@ -353,14 +358,39 @@ body {
   color: var(--text);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   font: inherit;
   cursor: pointer;
+}
+
+.sidebar__dock-button:hover {
+    border: 1px solid var(--accent);
 }
 
 .sidebar__dock-button:disabled {
   color: var(--muted);
   cursor: default;
+  pointer-events: none;
+}
+
+.sidebar__dock-button-clear {
+  padding: 0.375rem 0.875rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar__dock-button-clear:hover {
+    border: 1px solid var(--danger);
+}
+
+.sidebar__dock-button-clear:disabled {
+  color: var(--muted);
+  cursor: default;
+  pointer-events: none;
 }
 
 .item-list__name {
@@ -413,14 +443,14 @@ body {
   flex: none;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 0.375rem;
   background: var(--row-highlight);
 }
 
 .match-toggle__option {
   padding: 0 0.5rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0.375rem;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -437,7 +467,7 @@ body {
 .filter-chip {
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 0.375rem;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -456,7 +486,7 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--space-background);
-  cursor: grab;
+  cursor: default;
   user-select: none;
 }
 
@@ -483,7 +513,7 @@ body {
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--line);
-  border-radius: 0.25rem;
+  border-radius: 0.375rem;
   background: var(--panel);
   color: var(--text);
   font-size: 1rem;
@@ -514,11 +544,11 @@ body {
   overflow-y: auto;
   padding: 0.75rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   background: var(--panel);
   box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
-  cursor: auto;
-  user-select: text;
+  cursor: pointer;
+  user-select: none;
 }
 
 .popup__close {
@@ -539,7 +569,7 @@ body {
 
 .popup__close:hover,
 .popup__close:focus-visible {
-  color: var(--text);
+  color: var(--danger);
 }
 
 .popup__details[hidden],
@@ -559,7 +589,7 @@ body {
   color: var(--accent-text);
   background: var(--accent);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 0.375rem;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -604,6 +634,11 @@ body {
   );
 }
 
+.dot:hover,
+.dot:focus-visible {
+    cursor: pointer;
+}
+
 .dot-ring {
   display: none;
   fill: none;
@@ -620,5 +655,5 @@ body {
 
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 0.5px;
 }
