@@ -1288,7 +1288,7 @@
    * Commits the current entry in the field on comma or Enter.
    * Fills in the suggestion on Tab, Enter or Right Arrow without submitting.
    * Dismisses the suggestion on Escape.
-   * Removes the last chip on Backspace if the field is empty.
+   * Moves the last chip back into the field on Backspace if the field is empty.
    * Enter in an empty field submits the form.
    *
    * @param {KeyboardEvent} event
@@ -1322,7 +1322,10 @@
     if (event.key === "Backspace" && field.input.value === "") {
       const last = field.tags[field.tags.length - 1];
       if (last !== undefined) {
+        event.preventDefault();
         removeTag(field, last);
+        field.input.value = last;
+        field.input.setSelectionRange(last.length, last.length);
       }
     }
   }
@@ -1592,7 +1595,7 @@
    * Commits on Enter.
    * Fills in the suggestion on Tab, Enter or Right Arrow while one shows.
    * Dismisses the suggestion on Escape.
-   * Removes the last chip on Backspace if the field is empty.
+   * Moves the last chip back into the field on Backspace if the field is empty.
    * Enter in an empty field submits the form.
    *
    * @param {KeyboardEvent} event
@@ -1625,8 +1628,13 @@
       return;
     }
     if (event.key === "Backspace" && field.input.value === "") {
-      if (field.entries.length > 0) {
+      const last = field.entries[field.entries.length - 1];
+      if (last !== undefined) {
+        event.preventDefault();
         removeAttribute(field, field.entries.length - 1);
+        const text = formatEntry(last);
+        field.input.value = text;
+        field.input.setSelectionRange(text.length, text.length);
       }
     }
   }
