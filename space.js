@@ -17,6 +17,8 @@
   const MIN_SCALE = 0.25;
   const MAX_SCALE = 4;
   const ZOOM_STEP = 1.2;
+  /// Zoom-to-fit will not take up more than this much of the window in either axis
+  const FIT_FRACTION_PCT = 75;
 
   const camera = { x: 0, y: 0, scale: 1 };
 
@@ -173,6 +175,35 @@
   }
 
   /**
+   * Frames a box defined in space coordinates and centers it. If needed, zooms out so the
+   * longer side of the box occupies no greater than FIT_FRACTION_PCT percent of the window.
+   *
+   * @param {Event} event
+   */
+  function fitBox(event) {
+    const box =
+      /** @type {{left: number, top: number, right: number, bottom: number}} */ (
+        /** @type {CustomEvent} */ (event).detail
+      );
+    const bounds = elements.space.getBoundingClientRect();
+    const width = box.right - box.left;
+    const height = box.bottom - box.top;
+    const widthScale = width > 0 ? bounds.width / width : Infinity;
+    const heightScale = height > 0 ? bounds.height / height : Infinity;
+    const widestScale = width >= height ? widthScale : heightScale;
+    const fitted = Math.min(widthScale, heightScale);
+    const scale = Number.isFinite(fitted)
+      ? Math.min(fitted, widestScale * (FIT_FRACTION_PCT / 100))
+      : 1;
+    camera.scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+    camera.x = bounds.width / 2 -
+      ((box.left + box.right) / 2) * camera.scale;
+    camera.y = bounds.height / 2 -
+      ((box.top + box.bottom) / 2) * camera.scale;
+    applyCamera();
+  }
+
+  /**
    * Moves the view by an offset in screen pixels.
    *
    * @param {Event} event
@@ -192,6 +223,7 @@
   elements.space.addEventListener("pointercancel", endPan);
   elements.space.addEventListener("wheel", zoomOnWheel, { passive: false });
   elements.space.addEventListener("spacepan", panByOffset);
+  elements.space.addEventListener("spacefit", fitBox);
   elements.zoomIn.addEventListener("click", zoomIn);
   elements.zoomOut.addEventListener("click", zoomOut);
 

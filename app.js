@@ -32,6 +32,9 @@
   /** @type {SVGCircleElement[]} */
   let pinnedRing = [];
 
+  /** @type {boolean} */
+  let viewFitted = false;
+
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 8;
@@ -647,6 +650,36 @@
 
     pinnedRing = createPinnedRing();
     elements.world.append(...pinnedRing);
+
+    if (!viewFitted && liveItems.length > 0) {
+      viewFitted = true;
+      fitView(positions, middleX, middleY);
+    }
+  }
+
+  /**
+   * Sizes the space so all dots are visible
+   *
+   * @param {{x: number, y: number}[]} positions Dot positions from the middle.
+   * @param {number} middleX
+   * @param {number} middleY
+   */
+  function fitView(positions, middleX, middleY) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    positions.forEach(function (position) {
+      left = Math.min(left, middleX + position.x - DOT_RADIUS);
+      top = Math.min(top, middleY + position.y - DOT_RADIUS);
+      right = Math.max(right, middleX + position.x + DOT_RADIUS);
+      bottom = Math.max(bottom, middleY + position.y + DOT_RADIUS);
+    });
+    elements.space.dispatchEvent(
+      new CustomEvent("spacefit", {
+        detail: { left: left, top: top, right: right, bottom: bottom },
+      }),
+    );
   }
 
   /**
