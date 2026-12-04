@@ -206,7 +206,8 @@ body {
   min-width: 0;
 }
 
-.item-list__delete {
+.item-list__delete,
+.item-list__edit {
   display: grid;
   place-items: center;
   width: 1.5rem;
@@ -219,7 +220,8 @@ body {
   cursor: pointer;
 }
 
-.item-list__delete-icon {
+.item-list__delete-icon,
+.item-list__edit-icon {
   width: 0.75rem;
   height: 0.75rem;
   fill: none;
@@ -232,6 +234,12 @@ body {
 .item-list__delete:focus-visible {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+.item-list__edit:hover,
+.item-list__edit:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .item-list__row:last-child {
@@ -397,6 +405,29 @@ body {
 .popup__close:hover,
 .popup__close:focus-visible {
   color: var(--text);
+}
+
+.popup__details[hidden],
+.popup__form[hidden] {
+  display: none;
+}
+
+.popup__form {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.popup__save {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.375rem 0.875rem;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .popup__name {

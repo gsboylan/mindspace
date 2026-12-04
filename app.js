@@ -23,6 +23,12 @@
   /** @type {string | null} */
   let pinnedItemId = null;
 
+  /** @type {string | null} */
+  let editingItemId = null;
+
+  /** @type {Map<string, SVGCircleElement>} */
+  const dotsById = new Map();
+
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 8;
@@ -102,6 +108,30 @@
     )),
     popupAttributes: /** @type {HTMLUListElement} */ (document.getElementById(
       "item-popup-attributes",
+    )),
+    popupDetails:
+      /** @type {HTMLElement} */ (document.getElementById("item-popup-details")),
+    popupForm: /** @type {HTMLFormElement} */ (document.getElementById(
+      "item-popup-form",
+    )),
+    popupNameInput: /** @type {HTMLInputElement} */ (document.getElementById(
+      "item-popup-name-input",
+    )),
+    popupDescriptionInput:
+      /** @type {HTMLTextAreaElement} */ (document.getElementById(
+        "item-popup-description-input",
+      )),
+    popupTagsInput: /** @type {HTMLInputElement} */ (document.getElementById(
+      "item-popup-tags-input",
+    )),
+    popupAttributesInput:
+      /** @type {HTMLTextAreaElement} */ (document.getElementById(
+        "item-popup-attributes-input",
+      )),
+    popupError:
+      /** @type {HTMLElement} */ (document.getElementById("item-popup-error")),
+    popupAttributeError: /** @type {HTMLElement} */ (document.getElementById(
+      "item-popup-attribute-error",
     )),
   };
 
@@ -289,7 +319,33 @@
         deleteItem(item.id);
       });
 
-      row.append(content, deleteButton);
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "item-list__edit";
+      editButton.setAttribute("aria-label", "Edit " + item.name);
+
+      const editIcon = document.createElementNS(SVG_NAMESPACE, "svg");
+      editIcon.setAttribute("class", "item-list__edit-icon");
+      editIcon.setAttribute("viewBox", "0 0 12 12");
+      editIcon.setAttribute("aria-hidden", "true");
+      const pencil = document.createElementNS(SVG_NAMESPACE, "path");
+      pencil.setAttribute("d", "M8.5 1.5 10.5 3.5 4 10 1.5 10.5 2 8Z");
+      editIcon.append(pencil);
+      editButton.append(editIcon);
+      editButton.addEventListener("click", function (event) {
+        event.stopPropagation();
+        openItem(item.id, true);
+      });
+
+      row.addEventListener("click", function (event) {
+        if (event.target instanceof Element && event.target.closest("button")) {
+          return;
+        }
+        event.stopPropagation();
+        openItem(item.id, false);
+      });
+
+      row.append(content, editButton, deleteButton);
       elements.itemList.append(row);
     });
 
@@ -433,7 +489,9 @@
       return (HUE_START + turn * HUE_WIDTH) % 360;
     });
     pinnedItemId = null;
+    editingItemId = null;
     elements.popup.hidden = true;
+    dotsById.clear();
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
@@ -444,6 +502,7 @@
       dot.setAttribute("r", String(DOT_RADIUS));
       dot.setAttribute("cx", String(middleX + position.x));
       dot.setAttribute("cy", String(middleY + position.y));
+      dotsById.set(item.id, dot);
 
       if (item.attributes.length === 0) {
         dot.style.setProperty("--dot-saturation", "0%");
@@ -474,8 +533,7 @@
       });
 
       dot.addEventListener("click", function () {
-        pinnedItemId = item.id;
-        showPopup(item, dot);
+        openItem(item.id, false);
       });
 
       elements.world.append(dot);
@@ -483,10 +541,10 @@
   }
 
   /**
-   * Shows the details panel beside a dot.
+   * Shows the details panel beside a dot and leaves edit mode.
    *
    * @param {Item} item
-   * @param {SVGCircleElement} dot
+   * @param {SVGCircleElement | null} dot The dot to sit beside, or null to center the panel.
    */
   function showPopup(item, dot) {
     elements.popupName.textContent = item.name;
@@ -502,9 +560,131 @@
     });
     elements.popupAttributes.hidden = item.attributes.length === 0;
 
+    editingItemId = null;
+    elements.popupDetails.hidden = false;
+    elements.popupForm.hidden = true;
     elements.popup.hidden = false;
+    placePopup(dot);
+  }
 
+  /**
+   * Fills the panel's fields with the item and switches the panel to edit mode.
+   *
+   * @param {Item} item
+   */
+  function startEditing(item) {
+    /** @type {string[]} */
+    const tags = [];
+    /** @type {string[]} */
+    const attributes = [];
+    item.attributes.forEach(function (attribute) {
+      if (attribute.kind === "tag") {
+        tags.push(attribute.value);
+      } else {
+        attributes.push(attribute.key + ": " + attribute.value);
+      }
+    });
+
+    editingItemId = item.id;
+    elements.popupNameInput.value = item.name;
+    elements.popupDescriptionInput.value = item.description;
+    elements.popupTagsInput.value = tags.join(", ");
+    elements.popupAttributesInput.value = attributes.join("\n");
+    elements.popupError.textContent = "";
+    elements.popupAttributeError.textContent = "";
+
+    elements.popupDetails.hidden = true;
+    elements.popupForm.hidden = false;
+    elements.popup.hidden = false;
+    placePopup(dotsById.get(item.id) ?? null);
+
+    elements.popupNameInput.focus();
+    elements.popupNameInput.setSelectionRange(
+      item.name.length,
+      item.name.length,
+    );
+  }
+
+  /**
+   * Writes the panel's fields into the item, then shows the item again and pans to it.
+   *
+   * @param {SubmitEvent} event
+   */
+  function saveEdit(event) {
+    event.preventDefault();
+    const item = items.find(function (candidate) {
+      return candidate.id === editingItemId;
+    });
+    if (!item) {
+      return;
+    }
+
+    const name = elements.popupNameInput.value.trim();
+    if (!name) {
+      elements.popupError.textContent = "Enter a name for the item.";
+      elements.popupNameInput.focus();
+      return;
+    }
+
+    const parsed = parseAttributes(elements.popupAttributesInput.value);
+    if (parsed.error !== undefined) {
+      elements.popupAttributeError.textContent = parsed.error;
+      elements.popupAttributesInput.focus();
+      return;
+    }
+
+    item.name = name;
+    item.description = elements.popupDescriptionInput.value;
+    item.attributes = parseTags(elements.popupTagsInput.value).concat(
+      parsed.attributes,
+    );
+
+    saveItems();
+    renderList();
+    renderSpace();
+    openItem(item.id, false);
+  }
+
+  /**
+   * Opens the panel for an item, in details mode or in edit mode.
+   *
+   * @param {string} itemId
+   * @param {boolean} edit
+   */
+  function openItem(itemId, edit) {
+    const item = items.find(function (candidate) {
+      return candidate.id === itemId;
+    });
+    if (!item || (edit && editingItemId === itemId)) {
+      return;
+    }
+
+    pinnedItemId = itemId;
+    const dot = dotsById.get(itemId) ?? null;
+    if (edit) {
+      startEditing(item);
+    } else {
+      showPopup(item, dot);
+    }
+    centrePopup(dot);
+  }
+
+  /**
+   * Places the panel beside a dot, or in the middle when there is no dot.
+   *
+   * @param {SVGCircleElement | null} dot
+   */
+  function placePopup(dot) {
     const spaceBounds = elements.space.getBoundingClientRect();
+
+    if (!dot) {
+      const centredLeft = (spaceBounds.width - elements.popup.offsetWidth) / 2;
+      const centredTop = (spaceBounds.height - elements.popup.offsetHeight) / 2;
+      elements.popup.style.left = centredLeft + "px";
+      elements.popup.style.top = centredTop + "px";
+      return;
+    }
+
     const dotBounds = dot.getBoundingClientRect();
     const left = dotBounds.right - spaceBounds.left + 12;
     const top = dotBounds.top - spaceBounds.top;
@@ -516,10 +696,34 @@
   }
 
   /**
+   * Pans the space so the panel sits in the middle, then places the panel again
+   * against the moved dot.
+   *
+   * @param {SVGCircleElement | null} dot
+   */
+  function centrePopup(dot) {
+    const spaceBounds = elements.space.getBoundingClientRect();
+    const popupBounds = elements.popup.getBoundingClientRect();
+    const offsetX = spaceBounds.left + spaceBounds.width / 2 -
+      (popupBounds.left + popupBounds.width / 2);
+    const offsetY = spaceBounds.top + spaceBounds.height / 2 -
+      (popupBounds.top + popupBounds.height / 2);
+    if (Math.abs(offsetX) < 0.5 && Math.abs(offsetY) < 0.5) {
+      return;
+    }
+
+    elements.space.dispatchEvent(
+      new CustomEvent("spacepan", { detail: { x: offsetX, y: offsetY } }),
+    );
+    placePopup(dot);
+  }
+
+  /**
    * Hides the details panel and lets the next hover replace it.
    */
   function closePopup() {
     pinnedItemId = null;
+    editingItemId = null;
     elements.popup.hidden = true;
   }
 
@@ -855,6 +1059,18 @@
     }
   }
 
+  /**
+   * Submits the panel's form on Control+Enter. A plain Enter still inserts a newline.
+   *
+   * @param {KeyboardEvent} event
+   */
+  function submitPopupOnControlEnter(event) {
+    if (event.key === "Enter" && event.ctrlKey) {
+      event.preventDefault();
+      elements.popupForm.requestSubmit();
+    }
+  }
+
   const stored = loadStoredItems();
   items.push(...stored.items);
   elements.storageNotice.hidden = !stored.corrupt;
@@ -866,6 +1082,29 @@
   elements.attributesInput.addEventListener("keydown", submitOnControlEnter);
   elements.storageNoticeDismiss.addEventListener("click", dismissStorageNotice);
   elements.popupClose.addEventListener("click", closePopup);
+  elements.popupForm.addEventListener("submit", saveEdit);
+  elements.popup.addEventListener("click", function (event) {
+    if (editingItemId !== null || pinnedItemId === null) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest(".popup__close")) {
+      return;
+    }
+    openItem(pinnedItemId, true);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !elements.popup.hidden) {
+      closePopup();
+    }
+  });
+  elements.popupDescriptionInput.addEventListener(
+    "keydown",
+    submitPopupOnControlEnter,
+  );
+  elements.popupAttributesInput.addEventListener(
+    "keydown",
+    submitPopupOnControlEnter,
+  );
   document.addEventListener("click", function (event) {
     const target = event.target;
     if (elements.popup.hidden || !(target instanceof Node)) {

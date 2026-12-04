@@ -172,11 +172,26 @@
     zoomAround(bounds.width / 2, bounds.height / 2, 1 / ZOOM_STEP);
   }
 
+  /**
+   * Moves the view by an offset in screen pixels.
+   *
+   * @param {Event} event
+   */
+  function panByOffset(event) {
+    const detail = /** @type {{x: number, y: number}} */ (
+      /** @type {CustomEvent} */ (event).detail
+    );
+    camera.x += detail.x;
+    camera.y += detail.y;
+    applyCamera();
+  }
+
   elements.space.addEventListener("pointerdown", startPan);
   elements.space.addEventListener("pointermove", movePan);
   elements.space.addEventListener("pointerup", endPan);
   elements.space.addEventListener("pointercancel", endPan);
   elements.space.addEventListener("wheel", zoomOnWheel, { passive: false });
+  elements.space.addEventListener("spacepan", panByOffset);
   elements.zoomIn.addEventListener("click", zoomIn);
   elements.zoomOut.addEventListener("click", zoomOut);
 
