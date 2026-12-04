@@ -29,10 +29,24 @@
   /** @type {Map<string, SVGCircleElement>} */
   const dotsById = new Map();
 
+  /** @type {SVGCircleElement[]} */
+  let pinnedRing = [];
+
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 8;
   const DOT_MIN_DISTANCE = 24;
+  /// Gap kept above and below a list row when it is scrolled into view
+  const ROW_SCROLL_PADDING_PX = 8;
+  /// Radius of the inner black band. Overlaps 0.5px over the dot edge so no seam shows.
+  const DOT_RING_INNER_RADIUS = DOT_RADIUS + 0.5;
+  const DOT_RING_INNER_WIDTH = 2;
+  /// Radius of the middle band.
+  const DOT_RING_MIDDLE_RADIUS = DOT_RADIUS + 2;
+  const DOT_RING_MIDDLE_WIDTH = 2;
+  /// Radius of the outer black band. Overlaps 0.5px under the middle band so no seam shows.
+  const DOT_RING_OUTER_RADIUS = DOT_RADIUS + 3.25;
+  const DOT_RING_OUTER_WIDTH = 1;
   /// How far each attribute initially pushes a point from the origin
   const ATTRIBUTE_DISTANCE = 100;
   /// How much of the distance from a dot's initial position should be closed each cycle
@@ -88,6 +102,8 @@
       /** @type {HTMLElement} */ (document.getElementById("attribute-error")),
     itemList:
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
+    sidebarScroll:
+      /** @type {HTMLElement} */ (document.getElementById("sidebar-scroll")),
     listEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("list-empty")),
     clearItems:
@@ -105,9 +121,8 @@
     spaceEmptyNote:
       /** @type {HTMLElement} */ (document.getElementById("space-empty")),
     space: /** @type {HTMLElement} */ (document.getElementById("space")),
-    world: /** @type {SVGGElement} */ (/** @type {unknown} */ (
-      document.getElementById("space-world")
-    )),
+    world: /** @type {SVGGElement} */ (/** @type {unknown} */ (document
+      .getElementById("space-world"))),
     storageNotice:
       /** @type {HTMLElement} */ (document.getElementById("storage-notice")),
     storageNoticeDismiss:
@@ -625,6 +640,9 @@
 
       elements.world.append(dot);
     });
+
+    pinnedRing = createPinnedRing();
+    elements.world.append(...pinnedRing);
   }
 
   /**
@@ -754,6 +772,7 @@
       showPopup(item, dot);
     }
     centrePopup(dot);
+    markPinned(itemId);
   }
 
   /**
@@ -812,6 +831,99 @@
     pinnedItemId = null;
     editingItemId = null;
     elements.popup.hidden = true;
+    markPinned(null);
+  }
+
+  /**
+   * Marks the pinned item's dot with a ring and its list row. Scrolls the row
+   * into view when it sits outside the sidebar.
+   *
+   * @param {string | null} itemId The pinned item. Null clears every mark.
+   */
+  function markPinned(itemId) {
+    const dot = itemId === null ? null : dotsById.get(itemId) ?? null;
+    pinnedRing.forEach(function (ring) {
+      ring.classList.toggle("dot-ring--shown", dot !== null);
+      if (dot !== null) {
+        placeRing(ring, dot);
+      }
+    });
+
+    elements.itemList.querySelectorAll(".item-list__row").forEach(
+      function (row) {
+        const pinned = row instanceof HTMLElement &&
+          row.dataset.itemId === itemId;
+        row.classList.toggle("item-list__row--active", pinned);
+        if (pinned) {
+          scrollRowIntoView(row);
+        }
+      },
+    );
+  }
+
+  /**
+   * Builds the three bands that mark a pinned dot, outermost first so the
+   * white band paints over both black ones. Every band starts hidden.
+   *
+   * @returns {SVGCircleElement[]}
+   */
+  function createPinnedRing() {
+    return [
+      createRing(DOT_RING_OUTER_RADIUS, DOT_RING_OUTER_WIDTH, ""),
+      createRing(DOT_RING_INNER_RADIUS, DOT_RING_INNER_WIDTH, ""),
+      createRing(
+        DOT_RING_MIDDLE_RADIUS,
+        DOT_RING_MIDDLE_WIDTH,
+        "dot-ring--white",
+      ),
+    ];
+  }
+
+  /**
+   * @param {number} radius
+   * @param {number} width
+   * @param {string} modifier An extra class, or an empty string.
+   * @returns {SVGCircleElement}
+   */
+  function createRing(radius, width, modifier) {
+    const ring = document.createElementNS(SVG_NAMESPACE, "circle");
+    ring.setAttribute(
+      "class",
+      modifier === "" ? "dot-ring" : "dot-ring " + modifier,
+    );
+    ring.setAttribute("r", String(radius));
+    ring.setAttribute("stroke-width", String(width));
+    return ring;
+  }
+
+  /**
+   * Moves a ring onto a dot's center.
+   *
+   * @param {SVGCircleElement} ring
+   * @param {SVGCircleElement} dot
+   */
+  function placeRing(ring, dot) {
+    ring.setAttribute("cx", dot.getAttribute("cx") ?? "0");
+    ring.setAttribute("cy", dot.getAttribute("cy") ?? "0");
+  }
+
+  /**
+   * Scrolls the sidebar so a list row is fully visible. Moves no further than
+   * the row needs.
+   *
+   * @param {Element} row
+   */
+  function scrollRowIntoView(row) {
+    const scroller = elements.sidebarScroll;
+    const rowBounds = row.getBoundingClientRect();
+    const viewBounds = scroller.getBoundingClientRect();
+    const top = viewBounds.top + ROW_SCROLL_PADDING_PX;
+    const bottom = viewBounds.bottom - ROW_SCROLL_PADDING_PX;
+    if (rowBounds.top < top) {
+      scroller.scrollTop -= top - rowBounds.top;
+    } else if (rowBounds.bottom > bottom) {
+      scroller.scrollTop += rowBounds.bottom - bottom;
+    }
   }
 
   /**
@@ -1246,9 +1358,11 @@
         tags.push(attribute.value);
       }
     });
-    return /** @type {Attribute[]} */ (tags.map(function (tag) {
-      return { kind: "tag", value: tag };
-    }));
+    return /** @type {Attribute[]} */ (
+      tags.map(function (tag) {
+        return { kind: "tag", value: tag };
+      })
+    );
   }
 
   /**

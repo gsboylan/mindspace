@@ -11,6 +11,7 @@
   --accent: #1a5fb4;
   --accent-text: #ffffff;
   --danger: #a3231c;
+  --row-highlight: #e9e7e1;
   --dot-hue: 0;
   --dot-saturation: 95%;
   --dot-light-from: 64%;
@@ -36,6 +37,7 @@
     --accent: #7ab4ff;
     --accent-text: #10131a;
     --danger: #ff9d97;
+    --row-highlight: #2b2b33;
   }
 }
 
@@ -271,7 +273,8 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.5rem 0;
+  margin: 0 -1rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -318,6 +321,10 @@ body {
 
 .item-list__row:last-child {
   border-bottom: 0;
+}
+
+.item-list__row--active {
+  background: var(--row-highlight);
 }
 
 .sidebar__dock {
@@ -541,6 +548,20 @@ body {
     calc(var(--dot-light-from) + (var(--dot-light-to) - var(--dot-light-from)) *
     var(--dot-light-fraction, 0))
   );
+}
+
+.dot-ring {
+  display: none;
+  fill: none;
+  stroke: #000000;
+}
+
+.dot-ring--shown {
+  display: block;
+}
+
+.dot-ring--white {
+  stroke: #ffffff;
 }
 
 :focus-visible {
