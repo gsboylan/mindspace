@@ -35,7 +35,7 @@
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 8;
-  const DOT_MIN_DISTANCE = 24;
+  const DOT_MIN_DISTANCE = 8;
   /// Gap kept above and below a list row when it is scrolled into view
   const ROW_SCROLL_PADDING_PX = 8;
   /// Radius of the inner black band. Overlaps 0.5px over the dot edge so no seam shows.
@@ -48,11 +48,11 @@
   const DOT_RING_OUTER_RADIUS = DOT_RADIUS + 3.25;
   const DOT_RING_OUTER_WIDTH = 1;
   /// How far each attribute initially pushes a point from the origin
-  const ATTRIBUTE_DISTANCE = 100;
+  const ATTRIBUTE_DISTANCE = 300;
   /// How much of the distance from a dot's initial position should be closed each cycle
-  const ANCHOR_PULL_PCT = 2.5;
+  const ANCHOR_PULL_PCT = 1.5;
   /// Target distance for two dots with nothing in common
-  const DISSIMILARITY_SPREAD = 400;
+  const DISSIMILARITY_SPREAD = 500;
   /// How strongly similarity draws dots together
   const SIMILARITY_SLOPE = 1.5;
   /// Number of spring force cycles to evaluate
@@ -560,10 +560,11 @@
   }
 
   /**
-   * Draws one dot per live item at the locations computed by layoutDots.
+   * Draws one dot per live item at the locations computed by layoutDots, then recenters the
+   * dots around the origin before computing dot colors.
    *
    * A dot's hue is derived from its angle from the origin. Saturation and lightness scale with distance.
-   * An item with no attributes is gray.
+   * An item with no attributes is gray and does not get moved when labeled dots get recentered.
    *
    * Hovering a dot shows the item details and clicking it keeps the panel open.
    */
@@ -578,8 +579,12 @@
       x: 0,
       y: bounds.height / 2 - DOT_RADIUS - DOT_MIN_DISTANCE,
     });
-    let farthestRadius = 1;
-    positions.forEach(function (position) {
+    recenterLabeled(liveItems, positions);
+    let farthestRadius = 0;
+    positions.forEach(function (position, index) {
+      if (liveItems[index].attributes.length === 0) {
+        return;
+      }
       farthestRadius = Math.max(
         farthestRadius,
         Math.hypot(position.x, position.y),
@@ -610,10 +615,9 @@
         dot.style.setProperty("--dot-saturation", "0%");
       } else {
         const hue = hues[index];
-        const reach = Math.min(
-          Math.hypot(position.x, position.y) / farthestRadius,
-          1,
-        );
+        const reach = farthestRadius === 0
+          ? 1
+          : Math.min(Math.hypot(position.x, position.y) / farthestRadius, 1);
         const saturation = SATURATION_MIN_PCT +
           reach * (SATURATION_MAX_PCT - SATURATION_MIN_PCT);
         const lightness = 1 - reach;
@@ -1075,6 +1079,39 @@
     }
 
     return points;
+  }
+
+  /**
+   * Shifts the labeled dots so their center of mass sits on the origin.
+   * Does not move items without attributes.
+   *
+   * @param {Item[]} liveItems
+   * @param {{x: number, y: number}[]} positions One point per item.
+   */
+  function recenterLabeled(liveItems, positions) {
+    let centerX = 0;
+    let centerY = 0;
+    let labeledCount = 0;
+    positions.forEach(function (position, index) {
+      if (liveItems[index].attributes.length === 0) {
+        return;
+      }
+      centerX += position.x;
+      centerY += position.y;
+      labeledCount += 1;
+    });
+    if (labeledCount === 0) {
+      return;
+    }
+    centerX /= labeledCount;
+    centerY /= labeledCount;
+    positions.forEach(function (position, index) {
+      if (liveItems[index].attributes.length === 0) {
+        return;
+      }
+      position.x -= centerX;
+      position.y -= centerY;
+    });
   }
 
   /**
