@@ -35,6 +35,15 @@
   /** @type {boolean} */
   let viewFitted = false;
 
+  /** @type {Set<string>} */
+  const selectedFilters = new Set();
+
+  /** @type {boolean} */
+  let matchAll = false;
+
+  /** @type {Map<string, {hue: string, saturation: string, lightness: string}>} */
+  const dotStyles = new Map();
+
   const STORAGE_KEY = "mindspace.items";
   const STORAGE_VERSION = 1;
   const DOT_RADIUS = 8;
@@ -132,6 +141,11 @@
       /** @type {HTMLButtonElement} */ (document.getElementById(
         "storage-notice-dismiss",
       )),
+    viewChips:
+      /** @type {HTMLElement} */ (document.getElementById("view-chips")),
+    matchToggle: /** @type {HTMLElement} */ (document.getElementById(
+      "match-toggle",
+    )),
     popup: /** @type {HTMLElement} */ (document.getElementById("item-popup")),
     popupClose: /** @type {HTMLButtonElement} */ (document.getElementById(
       "item-popup-close",
@@ -602,6 +616,7 @@
     editingItemId = null;
     elements.popup.hidden = true;
     dotsById.clear();
+    dotStyles.clear();
     elements.world.replaceChildren();
     elements.spaceEmptyNote.hidden = liveItems.length > 0;
 
@@ -615,7 +630,7 @@
       dotsById.set(item.id, dot);
 
       if (item.attributes.length === 0) {
-        dot.style.setProperty("--dot-saturation", "0%");
+        dotStyles.delete(item.id);
       } else {
         const hue = hues[index];
         const reach = farthestRadius === 0
@@ -624,9 +639,11 @@
         const saturation = SATURATION_MIN_PCT +
           reach * (SATURATION_MAX_PCT - SATURATION_MIN_PCT);
         const lightness = 1 - reach;
-        dot.style.setProperty("--dot-hue", hue.toFixed(1));
-        dot.style.setProperty("--dot-saturation", saturation.toFixed(0) + "%");
-        dot.style.setProperty("--dot-light-fraction", lightness.toFixed(3));
+        dotStyles.set(item.id, {
+          hue: hue.toFixed(1),
+          saturation: saturation.toFixed(0) + "%",
+          lightness: lightness.toFixed(3),
+        });
       }
 
       dot.addEventListener("pointerenter", function () {
@@ -648,6 +665,8 @@
       elements.world.append(dot);
     });
 
+    renderFilterChips();
+    colorDots();
     pinnedRing = createPinnedRing();
     elements.world.append(...pinnedRing);
 
@@ -655,6 +674,171 @@
       viewFitted = true;
       fitView(positions, middleX, middleY);
     }
+  }
+
+  /**
+   * Applies colors to dots.
+   * A dot which matches no filters gets the same color as an unlabeled dot.
+   */
+  function colorDots() {
+    items.forEach(function (item) {
+      const dot = dotsById.get(item.id);
+      if (!dot) {
+        return;
+      }
+      const style = dotStyles.get(item.id);
+      if (!style || !matchesFilters(item)) {
+        dot.style.setProperty("--dot-saturation", "0%");
+        dot.style.removeProperty("--dot-hue");
+        dot.style.removeProperty("--dot-light-fraction");
+        return;
+      }
+      dot.style.setProperty("--dot-hue", style.hue);
+      dot.style.setProperty("--dot-saturation", style.saturation);
+      dot.style.setProperty("--dot-light-fraction", style.lightness);
+    });
+  }
+
+  /**
+   * Shows which match mode is in effect.
+   */
+  function setMatchMode() {
+    elements.matchToggle.querySelectorAll(".match-toggle__option").forEach(
+      function (option) {
+        const element = /** @type {HTMLElement} */ (option);
+        element.setAttribute(
+          "aria-pressed",
+          (element.dataset.mode === "all") === matchAll ? "true" : "false",
+        );
+      },
+    );
+  }
+
+  /**
+   * Tells whether an item carries the selected filters. With Any, one match is
+   * enough. With All, the item must carry every selected tag and key.
+   *
+   * @param {Item} item
+   * @returns {boolean} True when nothing is selected or the item carries the
+   * selected filters under the current mode.
+   */
+  function matchesFilters(item) {
+    if (selectedFilters.size === 0) {
+      return true;
+    }
+    const carried = new Set(item.attributes.map(filterKey));
+    const filters = [...selectedFilters];
+    return matchAll
+      ? filters.every(function (filter) {
+        return carried.has(filter);
+      })
+      : filters.some(function (filter) {
+        return carried.has(filter);
+      });
+  }
+
+  /**
+   * Names the filter a tag or an attribute key stands for.
+   *
+   * @param {Attribute} attribute
+   * @returns {string}
+   */
+  function filterKey(attribute) {
+    return attribute.kind === "tag"
+      ? "tag:" + attribute.value
+      : "key:" + attribute.key;
+  }
+
+  /**
+   * Lists the tags and attribute keys that live items use.
+   *
+   * @returns {{tags: string[], keys: string[]}} Both sorted by name.
+   */
+  function filterOptions() {
+    const tags = new Set();
+    const keys = new Set();
+    items.forEach(function (item) {
+      if (item.state !== "live") {
+        return;
+      }
+      item.attributes.forEach(function (attribute) {
+        if (attribute.kind === "tag") {
+          tags.add(attribute.value);
+        } else {
+          keys.add(attribute.key);
+        }
+      });
+    });
+    return {
+      tags: [...tags].sort(),
+      keys: [...keys].sort(),
+    };
+  }
+
+  /**
+   * Draws one chip per tag and per attribute key.
+   */
+  function renderFilterChips() {
+    const options = filterOptions();
+    const available = new Set(
+      options.tags.map(function (tag) {
+        return "tag:" + tag;
+      }).concat(options.keys.map(function (key) {
+        return "key:" + key;
+      })),
+    );
+    selectedFilters.forEach(function (filter) {
+      if (!available.has(filter)) {
+        selectedFilters.delete(filter);
+      }
+    });
+    const chips = options.tags.map(function (tag) {
+      return createFilterChip("tag:" + tag, tag);
+    }).concat(options.keys.map(function (key) {
+      return createFilterChip("key:" + key, key);
+    }));
+    elements.viewChips.replaceChildren(...chips);
+  }
+
+  /**
+   * Builds one filter chip.
+   *
+   * @param {string} filter
+   * @param {string} label
+   * @returns {HTMLButtonElement}
+   */
+  function createFilterChip(filter, label) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "filter-chip";
+    chip.dataset.filter = filter;
+    chip.textContent = label;
+    chip.setAttribute(
+      "aria-pressed",
+      selectedFilters.has(filter) ? "true" : "false",
+    );
+    if (selectedFilters.has(filter)) {
+      chip.classList.add("filter-chip--on");
+    }
+    return chip;
+  }
+
+  /**
+   * Selects a filter or clears it, then redraws the dot colors.
+   *
+   * @param {HTMLElement} chip The chip that was clicked.
+   * @param {string} filter
+   */
+  function toggleFilter(chip, filter) {
+    const selected = !selectedFilters.has(filter);
+    if (selected) {
+      selectedFilters.add(filter);
+    } else {
+      selectedFilters.delete(filter);
+    }
+    chip.classList.toggle("filter-chip--on", selected);
+    chip.setAttribute("aria-pressed", selected ? "true" : "false");
+    colorDots();
   }
 
   /**
@@ -1873,6 +2057,22 @@
     closePopup();
   });
   elements.clearItems.addEventListener("click", clearItems);
+  elements.matchToggle.addEventListener("click", function () {
+    matchAll = !matchAll;
+    setMatchMode();
+    colorDots();
+  });
+  elements.viewChips.addEventListener("click", function (event) {
+    const chip = event.target instanceof Element
+      ? event.target.closest(".filter-chip")
+      : null;
+    const filter = chip instanceof HTMLElement
+      ? chip.dataset.filter
+      : undefined;
+    if (filter !== undefined && chip instanceof HTMLElement) {
+      toggleFilter(chip, filter);
+    }
+  });
   elements.exportButton.addEventListener("click", exportItems);
   elements.importButton.addEventListener("click", function () {
     elements.importFile.click();

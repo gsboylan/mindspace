@@ -80,8 +80,15 @@
       </aside>
 
       <div class="main">
-        <header class="topbar" aria-label="View">
-          <span class="topbar__label">View</span>
+        <header class="topbar" aria-label="Filters">
+          <div class="match-toggle" id="match-toggle" role="group"
+            aria-label="Match mode">
+            <button class="match-toggle__option" type="button" data-mode="all"
+              aria-pressed="false">All</button>
+            <button class="match-toggle__option" type="button" data-mode="any"
+              aria-pressed="true">Any</button>
+          </div>
+          <div class="topbar__chips" id="view-chips"></div>
         </header>
 
         <main class="space" id="space" aria-label="Item space">
