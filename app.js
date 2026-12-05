@@ -121,10 +121,9 @@
       /** @type {HTMLElement} */ (document.getElementById("attribute-error")),
     itemList:
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
-    archiveSection:
-      /** @type {HTMLDetailsElement} */ (document.getElementById(
-        "archive-section",
-      )),
+    archiveSection: /** @type {HTMLDetailsElement} */ (document.getElementById(
+      "archive-section",
+    )),
     archiveSummary:
       /** @type {HTMLElement} */ (document.getElementById("archive-summary")),
     archiveList:
@@ -497,7 +496,8 @@
         "Restore " + item.name,
         "M6 9.5V3M3.5 5.5 6 3l2.5 2.5",
       );
-      restoreButton.addEventListener("click", function () {
+      restoreButton.addEventListener("click", function (event) {
+        event.stopPropagation();
         restoreItem(item.id);
       });
       row.append(restoreButton, deleteButton);
@@ -608,8 +608,9 @@
   }
 
   /**
-   * Restores an archived item. Its row returns to the live list and its dot
-   * returns to the space.
+   * Restores an archived item and focus it. It returns to the live list and its dot
+   * is rendered again in the viewport, and its list entry/dot are selected as if
+   * they were clicked.
    *
    * @param {string} itemId
    */
@@ -626,6 +627,7 @@
     saveItems();
     renderList();
     renderSpace();
+    openItem(itemId, false);
   }
 
   /**
