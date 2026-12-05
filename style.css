@@ -336,7 +336,7 @@ body {
   flex: none;
   display: flex;
   flex-direction: column;
-  align-items:center;
+  align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   background: var(--panel);
@@ -365,7 +365,7 @@ body {
 }
 
 .sidebar__dock-button:hover {
-    border: 1px solid var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .sidebar__dock-button:disabled {
@@ -385,7 +385,7 @@ body {
 }
 
 .sidebar__dock-button-clear:hover {
-    border: 1px solid var(--danger);
+  border: 1px solid var(--danger);
 }
 
 .sidebar__dock-button-clear:disabled {
@@ -481,6 +481,86 @@ body {
   border-color: var(--focus);
   background: var(--row-highlight);
   color: var(--text);
+}
+
+.filter-chip-group {
+  display: inline-flex;
+  flex: none;
+}
+
+.filter-chip:has(+ .filter-chip__more) {
+  border-right: 0;
+  border-radius: 0.375rem 0 0 0.375rem;
+}
+
+.filter-chip__more {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0 0.375rem 0.375rem 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.filter-chip__more:hover,
+.filter-chip__more[aria-expanded="true"] {
+  border-color: var(--focus);
+  color: var(--text);
+}
+
+.filter-chip--on + .filter-chip__more {
+  border-color: var(--focus);
+  background: var(--row-highlight);
+  color: var(--text);
+}
+
+.value-menu {
+  position: fixed;
+  z-index: 2;
+  min-width: 8rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+}
+
+.value-menu__title {
+  margin: 0 0 0.25rem;
+  padding: 0 0.375rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.value-menu__values {
+  display: flex;
+  flex-direction: column;
+}
+
+.value-menu__value {
+  padding: 0.125rem 0.375rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.value-menu__value:hover {
+  background: var(--row-highlight);
+}
+
+.value-menu__value[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .space {
@@ -637,7 +717,7 @@ body {
 
 .dot:hover,
 .dot:focus-visible {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 .dot-ring {

@@ -38,6 +38,12 @@
   /** @type {Set<string>} */
   const selectedFilters = new Set();
 
+  /** @type {Map<string, Set<string>>} */
+  const selectedValues = new Map();
+
+  /** @type {string | null} */
+  let openValueFilter = null;
+
   /** @type {boolean} */
   let matchAll = false;
 
@@ -145,6 +151,15 @@
       /** @type {HTMLElement} */ (document.getElementById("view-chips")),
     matchToggle: /** @type {HTMLElement} */ (document.getElementById(
       "match-toggle",
+    )),
+    valueMenu: /** @type {HTMLElement} */ (document.getElementById(
+      "value-menu",
+    )),
+    valueMenuTitle: /** @type {HTMLElement} */ (document.getElementById(
+      "value-menu-title",
+    )),
+    valueMenuValues: /** @type {HTMLElement} */ (document.getElementById(
+      "value-menu-values",
     )),
     popup: /** @type {HTMLElement} */ (document.getElementById("item-popup")),
     popupClose: /** @type {HTMLButtonElement} */ (document.getElementById(
@@ -414,7 +429,9 @@
       if (item.attributes.length > 0) {
         const attributes = document.createElement("span");
         attributes.className = "item-list__attributes";
-        attributes.textContent = item.attributes.map(formatAttribute).join(", ");
+        attributes.textContent = item.attributes.map(formatAttribute).join(
+          ", ",
+        );
         content.append(attributes);
       }
 
@@ -724,31 +741,62 @@
     if (selectedFilters.size === 0) {
       return true;
     }
-    const carried = new Set(item.attributes.map(filterKey));
     const filters = [...selectedFilters];
-    return matchAll
-      ? filters.every(function (filter) {
-        return carried.has(filter);
-      })
-      : filters.some(function (filter) {
-        return carried.has(filter);
-      });
+    const found = filters.map(function (filter) {
+      return matchesFilter(item, filter);
+    });
+    return matchAll ? found.every(Boolean) : found.some(Boolean);
   }
 
   /**
-   * Names the filter a tag or an attribute key stands for.
+   * Determines if an item matches a given filter.
+   * If the filter is an attribute key, any value associated with that key will match.
+   * If the filter also has a value, only an exact match counts.
    *
-   * @param {Attribute} attribute
-   * @returns {string}
+   * @param {Item} item
+   * @param {string} filter
+   * @returns {boolean}
    */
-  function filterKey(attribute) {
-    return attribute.kind === "tag"
-      ? "tag:" + attribute.value
-      : "key:" + attribute.key;
+  function matchesFilter(item, filter) {
+    if (filter.startsWith("tag:")) {
+      const tag = filter.slice(4);
+      return item.attributes.some(function (attribute) {
+        return attribute.kind === "tag" && attribute.value === tag;
+      });
+    }
+    const key = filter.slice(4);
+    const values = selectedValues.get(filter);
+    return item.attributes.some(function (attribute) {
+      if (attribute.kind === "tag" || attribute.key !== key) {
+        return false;
+      }
+      return !values || values.size === 0 || values.has(attribute.value);
+    });
   }
 
   /**
-   * Lists the tags and attribute keys that live items use.
+   * Lists all the unique values in use for a given key.
+   *
+   * @param {string} key
+   * @returns {string[]} Sorted values.
+   */
+  function filterValues(key) {
+    const values = new Set();
+    items.forEach(function (item) {
+      if (item.state !== "live") {
+        return;
+      }
+      item.attributes.forEach(function (attribute) {
+        if (attribute.kind !== "tag" && attribute.key === key) {
+          values.add(attribute.value);
+        }
+      });
+    });
+    return [...values].sort();
+  }
+
+  /**
+   * Lists the tags and attribute keys in use.
    *
    * @returns {{tags: string[], keys: string[]}} Both sorted by name.
    */
@@ -788,29 +836,70 @@
     selectedFilters.forEach(function (filter) {
       if (!available.has(filter)) {
         selectedFilters.delete(filter);
+        selectedValues.delete(filter);
       }
     });
-    const chips = options.tags.map(function (tag) {
-      return createFilterChip("tag:" + tag, tag);
-    }).concat(options.keys.map(function (key) {
-      return createFilterChip("key:" + key, key);
-    }));
+    selectedValues.forEach(function (values, filter) {
+      if (!available.has(filter)) {
+        selectedValues.delete(filter);
+        return;
+      }
+      const present = new Set(filterValues(filter.slice(4)));
+      values.forEach(function (value) {
+        if (!present.has(value)) {
+          values.delete(value);
+        }
+      });
+      if (values.size === 0) {
+        selectedValues.delete(filter);
+      }
+    });
+    const chips = /** @type {HTMLElement[]} */ (options.tags.map(
+      function (tag) {
+        return createFilterChip("tag:" + tag);
+      },
+    ));
+    options.keys.forEach(function (key) {
+      const group = document.createElement("span");
+      group.className = "filter-chip-group";
+      group.append(
+        createFilterChip("key:" + key),
+        createFilterCaret("key:" + key, key),
+      );
+      chips.push(group);
+    });
     elements.viewChips.replaceChildren(...chips);
+    markOpenCaret();
+  }
+
+  /**
+   * Generate the label for a filter chip. Includes a selection count if
+   * the filter is a key with one or more explicitly selected values.
+   *
+   * @param {string} filter
+   * @returns {string}
+   */
+  function filterLabel(filter) {
+    const name = filter.slice(4);
+    const values = selectedValues.get(filter);
+    if (!selectedFilters.has(filter) || !values || values.size === 0) {
+      return name;
+    }
+    return name + " (" + values.size + ")";
   }
 
   /**
    * Builds one filter chip.
    *
    * @param {string} filter
-   * @param {string} label
    * @returns {HTMLButtonElement}
    */
-  function createFilterChip(filter, label) {
+  function createFilterChip(filter) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "filter-chip";
     chip.dataset.filter = filter;
-    chip.textContent = label;
+    chip.textContent = filterLabel(filter);
     chip.setAttribute(
       "aria-pressed",
       selectedFilters.has(filter) ? "true" : "false",
@@ -822,7 +911,25 @@
   }
 
   /**
-   * Selects a filter or clears it, then redraws the dot colors.
+   * Builds an attribute filter's dropdown button.
+   *
+   * @param {string} filter
+   * @param {string} key
+   * @returns {HTMLButtonElement}
+   */
+  function createFilterCaret(filter, key) {
+    const caret = document.createElement("button");
+    caret.type = "button";
+    caret.className = "filter-chip__more";
+    caret.dataset.filter = filter;
+    caret.textContent = "\u25be";
+    caret.setAttribute("aria-label", "Values for " + key);
+    caret.setAttribute("aria-expanded", "false");
+    return caret;
+  }
+
+  /**
+   * Selects or clears a filter and redraws the dot colors.
    *
    * @param {HTMLElement} chip The chip that was clicked.
    * @param {string} filter
@@ -836,7 +943,111 @@
     }
     chip.classList.toggle("filter-chip--on", selected);
     chip.setAttribute("aria-pressed", selected ? "true" : "false");
+    chip.textContent = filterLabel(filter);
     colorDots();
+  }
+
+  /**
+   * Adds or removes a value to/from  a key filter. Choosing a value selects its
+   * key. Removing the last value leaves the key filter selected.
+   *
+   * @param {string} filter
+   * @param {string} value
+   * @param {HTMLElement} button The value button that was clicked.
+   */
+  function toggleValue(filter, value, button) {
+    const values = selectedValues.get(filter) ?? new Set();
+    const chosen = !values.has(value);
+    if (chosen) {
+      values.add(value);
+    } else {
+      values.delete(value);
+    }
+    if (values.size === 0) {
+      selectedValues.delete(filter);
+    } else {
+      selectedValues.set(filter, values);
+    }
+    selectedFilters.add(filter);
+    button.setAttribute("aria-pressed", chosen ? "true" : "false");
+    renderFilterChips();
+    colorDots();
+  }
+
+  /**
+   * Render a dropdown containing all the values associated with an attribute key.
+   *
+   * @param {string} filter
+   * @param {HTMLElement} anchor The caret that was clicked.
+   */
+  function openValueMenu(filter, anchor) {
+    const values = filterValues(filter.slice(4));
+    if (values.length === 0) {
+      return;
+    }
+    const selected = selectedValues.get(filter) ?? new Set();
+    elements.valueMenuTitle.textContent = filter.slice(4);
+    const buttons = values.map(function (value) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "value-menu__value";
+      button.dataset.value = value;
+      button.textContent = value;
+      button.setAttribute(
+        "aria-pressed",
+        selected.has(value) ? "true" : "false",
+      );
+      return button;
+    });
+    elements.valueMenuValues.replaceChildren(...buttons);
+    elements.valueMenu.dataset.filter = filter;
+    elements.valueMenu.hidden = false;
+    openValueFilter = filter;
+    placeValueMenu(anchor);
+    markOpenCaret();
+  }
+
+  /**
+   * Places the value menu under its caret and keeps it inside the window.
+   *
+   * @param {HTMLElement} anchor
+   */
+  function placeValueMenu(anchor) {
+    const bounds = anchor.getBoundingClientRect();
+    const menu = elements.valueMenu;
+    const left = Math.min(
+      bounds.left,
+      document.documentElement.clientWidth - menu.offsetWidth - 8,
+    );
+    menu.style.left = Math.max(8, left) + "px";
+    menu.style.top = bounds.bottom + 4 + "px";
+  }
+
+  /**
+   * Hides the value menu.
+   */
+  function closeValueMenu() {
+    if (elements.valueMenu.hidden) {
+      return;
+    }
+    elements.valueMenu.hidden = true;
+    openValueFilter = null;
+    markOpenCaret();
+  }
+
+  /**
+   * Tells which caret has its menu open.
+   */
+  function markOpenCaret() {
+    elements.viewChips.querySelectorAll(".filter-chip__more").forEach(
+      function (caret) {
+        const element = /** @type {HTMLElement} */ (caret);
+        element.setAttribute(
+          "aria-expanded",
+          element.dataset.filter === openValueFilter ? "true" : "false",
+        );
+      },
+    );
   }
 
   /**
@@ -2072,7 +2283,14 @@
     openItem(pinnedItemId, true);
   });
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !elements.popup.hidden) {
+    if (event.key !== "Escape") {
+      return;
+    }
+    if (!elements.valueMenu.hidden) {
+      closeValueMenu();
+      return;
+    }
+    if (!elements.popup.hidden) {
       closePopup();
     }
   });
@@ -2097,15 +2315,49 @@
     colorDots();
   });
   elements.viewChips.addEventListener("click", function (event) {
-    const chip = event.target instanceof Element
-      ? event.target.closest(".filter-chip")
-      : null;
-    const filter = chip instanceof HTMLElement
-      ? chip.dataset.filter
-      : undefined;
-    if (filter !== undefined && chip instanceof HTMLElement) {
-      toggleFilter(chip, filter);
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) {
+      return;
     }
+    const caret = target.closest(".filter-chip__more");
+    if (caret instanceof HTMLElement && caret.dataset.filter) {
+      openValueMenu(caret.dataset.filter, caret);
+      return;
+    }
+    const chip = target.closest(".filter-chip");
+    if (chip instanceof HTMLElement && chip.dataset.filter) {
+      toggleFilter(chip, chip.dataset.filter);
+    }
+  });
+  elements.viewChips.addEventListener("scroll", function () {
+    const caret = elements.viewChips.querySelector(
+      '.filter-chip__more[aria-expanded="true"]',
+    );
+    if (caret instanceof HTMLElement) {
+      placeValueMenu(caret);
+    }
+  });
+  elements.valueMenu.addEventListener("click", function (event) {
+    const button = event.target instanceof Element
+      ? event.target.closest(".value-menu__value")
+      : null;
+    const filter = elements.valueMenu.dataset.filter;
+    if (button instanceof HTMLElement && button.dataset.value && filter) {
+      toggleValue(filter, button.dataset.value, button);
+    }
+  });
+  document.addEventListener("click", function (event) {
+    if (elements.valueMenu.hidden) {
+      return;
+    }
+    if (event.composedPath().includes(elements.valueMenu)) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest(".filter-chip__more")) {
+      return;
+    }
+    closeValueMenu();
   });
   elements.exportButton.addEventListener("click", exportItems);
   elements.importButton.addEventListener("click", function () {
