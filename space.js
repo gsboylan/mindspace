@@ -216,12 +216,68 @@
     applyCamera();
   }
 
+  /**
+   * Finds the distance in one axis required to fit a defined span within some
+   * minimum and maximum coordinates. A span already within the coordinates
+   * returns 0.
+   *
+   * @param {number} start Start of the span
+   * @param {number} end End of the span
+   * @param {number} minimum Minimum allowable coordinate in the axis
+   * @param {number} maximum Maximum allowable coordinate in the axis
+   * @returns {number} Pixels to move the span. Zero when it already fits.
+   */
+  function panIntoBand(start, end, minimum, maximum) {
+    if (start < minimum) {
+      return minimum - start;
+    }
+    if (end > maximum) {
+      return maximum - end;
+    }
+    return 0;
+  }
+
+  /**
+   * Pans the space just enough to bring a box inside the zoom-to-fit area. A box
+   * already inside that area leaves the camera alone.
+   *
+   * @param {Event} event
+   */
+  function ensureInsideFit(event) {
+    const box =
+      /** @type {{left: number, top: number, right: number, bottom: number}} */ (
+        /** @type {CustomEvent} */ (event).detail
+      );
+    const bounds = elements.space.getBoundingClientRect();
+    const insetX = (bounds.width * (100 - FIT_FRACTION_PCT)) / 200;
+    const insetY = (bounds.height * (100 - FIT_FRACTION_PCT)) / 200;
+    const offsetX = panIntoBand(
+      box.left,
+      box.right,
+      bounds.left + insetX,
+      bounds.right - insetX,
+    );
+    const offsetY = panIntoBand(
+      box.top,
+      box.bottom,
+      bounds.top + insetY,
+      bounds.bottom - insetY,
+    );
+    if (offsetX === 0 && offsetY === 0) {
+      return;
+    }
+    camera.x += offsetX;
+    camera.y += offsetY;
+    applyCamera();
+  }
+
   elements.space.addEventListener("pointerdown", startPan);
   elements.space.addEventListener("pointermove", movePan);
   elements.space.addEventListener("pointerup", endPan);
   elements.space.addEventListener("pointercancel", endPan);
   elements.space.addEventListener("wheel", zoomOnWheel, { passive: false });
   elements.space.addEventListener("spacepan", panByOffset);
+  elements.space.addEventListener("spaceensure", ensureInsideFit);
   elements.space.addEventListener("spacefit", fitBox);
   elements.zoomIn.addEventListener("click", zoomIn);
   elements.zoomOut.addEventListener("click", zoomOut);

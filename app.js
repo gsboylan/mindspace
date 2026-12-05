@@ -1079,7 +1079,7 @@
    * Shows the details panel beside a dot and leaves edit mode.
    *
    * @param {Item} item
-   * @param {SVGCircleElement | null} dot The dot to sit beside. Null centers the panel.
+   * @param {SVGCircleElement} dot The dot to sit beside.
    */
   function showPopup(item, dot) {
     elements.popupName.textContent = item.name;
@@ -1106,8 +1106,9 @@
    * Fills the panel's fields with the item and switches the panel to edit mode.
    *
    * @param {Item} item
+   * @param {SVGCircleElement} dot
    */
-  function startEditing(item) {
+  function startEditing(item, dot) {
     /** @type {string[]} */
     const tags = [];
     /** @type {{key: string, value: string}[]} */
@@ -1131,7 +1132,7 @@
     elements.popupDetails.hidden = true;
     elements.popupForm.hidden = false;
     elements.popup.hidden = false;
-    placePopup(dotsById.get(item.id) ?? null);
+    placePopup(dot);
 
     elements.popupNameInput.focus();
     elements.popupNameInput.setSelectionRange(
@@ -1195,61 +1196,69 @@
     }
 
     pinnedItemId = itemId;
-    const dot = dotsById.get(itemId) ?? null;
+    const dot = dotsById.get(itemId);
+    if (!dot) {
+      return;
+    }
     if (edit) {
-      startEditing(item);
+      startEditing(item, dot);
     } else {
       showPopup(item, dot);
     }
-    centrePopup(dot);
+    centerPopup(dot);
     markPinned(itemId);
   }
 
   /**
-   * Places the panel beside a dot or in the middle when there is no dot.
+   * Finds the panel's bounds beside a dot. The bounds can fall outside the space.
    *
-   * @param {SVGCircleElement | null} dot
+   * @param {SVGCircleElement} dot
+   * @returns {{left: number, top: number, right: number, bottom: number}} Bounds
+   * relative to the space.
    */
-  function placePopup(dot) {
+  function panelBounds(dot) {
     const spaceBounds = elements.space.getBoundingClientRect();
-
-    if (!dot) {
-      const centredLeft = (spaceBounds.width - elements.popup.offsetWidth) / 2;
-      const centredTop = (spaceBounds.height - elements.popup.offsetHeight) / 2;
-      elements.popup.style.left = centredLeft + "px";
-      elements.popup.style.top = centredTop + "px";
-      return;
-    }
-
-    const dotBounds = dot.getBoundingClientRect();
-    const left = dotBounds.right - spaceBounds.left + 12;
-    const top = dotBounds.top - spaceBounds.top;
-    const maxLeft = spaceBounds.width - elements.popup.offsetWidth - 8;
-    const maxTop = spaceBounds.height - elements.popup.offsetHeight - 8;
-
-    elements.popup.style.left = Math.max(8, Math.min(left, maxLeft)) + "px";
-    elements.popup.style.top = Math.max(8, Math.min(top, maxTop)) + "px";
+    const width = elements.popup.offsetWidth;
+    const height = elements.popup.offsetHeight;
+    const left = dot.getBoundingClientRect().right - spaceBounds.left + 12;
+    const top = dot.getBoundingClientRect().top - spaceBounds.top;
+    return { left, top, right: left + width, bottom: top + height };
   }
 
   /**
-   * Pans the space so the panel sits in the middle, then places the panel again
-   * against the moved dot.
+   * Places the panel beside a dot.
    *
-   * @param {SVGCircleElement | null} dot
+   * @param {SVGCircleElement} dot
    */
-  function centrePopup(dot) {
+  function placePopup(dot) {
+    const box = panelBounds(dot);
     const spaceBounds = elements.space.getBoundingClientRect();
-    const popupBounds = elements.popup.getBoundingClientRect();
-    const offsetX = spaceBounds.left + spaceBounds.width / 2 -
-      (popupBounds.left + popupBounds.width / 2);
-    const offsetY = spaceBounds.top + spaceBounds.height / 2 -
-      (popupBounds.top + popupBounds.height / 2);
-    if (Math.abs(offsetX) < 0.5 && Math.abs(offsetY) < 0.5) {
-      return;
-    }
+    const maxLeft = spaceBounds.width - (box.right - box.left) - 8;
+    const maxTop = spaceBounds.height - (box.bottom - box.top) - 8;
 
+    elements.popup.style.left = Math.max(8, Math.min(box.left, maxLeft)) +
+      "px";
+    elements.popup.style.top = Math.max(8, Math.min(box.top, maxTop)) + "px";
+  }
+
+  /**
+   * Pans the space when the panel would sit outside the zoom-to-fit area. Places
+   * the panel beside the dot again.
+   *
+   * @param {SVGCircleElement} dot
+   */
+  function centerPopup(dot) {
+    const box = panelBounds(dot);
+    const spaceBounds = elements.space.getBoundingClientRect();
     elements.space.dispatchEvent(
-      new CustomEvent("spacepan", { detail: { x: offsetX, y: offsetY } }),
+      new CustomEvent("spaceensure", {
+        detail: {
+          left: box.left + spaceBounds.left,
+          top: box.top + spaceBounds.top,
+          right: box.right + spaceBounds.left,
+          bottom: box.bottom + spaceBounds.top,
+        },
+      }),
     );
     placePopup(dot);
   }
