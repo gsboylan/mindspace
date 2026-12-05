@@ -1191,7 +1191,7 @@
         return other.kind === "text" && other.key === attribute.key;
       });
       if (match && match.kind === "text") {
-        score += match.value === attribute.value ? 1 : 0.25;
+        score += match.value === attribute.value ? 2 : 0.25;
       }
     });
     return score;
