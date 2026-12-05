@@ -175,8 +175,8 @@
   }
 
   /**
-   * Frames a box defined in space coordinates and centers it. If needed, zooms out so the
-   * longer side of the box occupies no greater than FIT_FRACTION_PCT percent of the window.
+   * Frames a box defined in space coordinates and centers it. If needed, zooms out so
+   * neither side of the box occupies more than FIT_FRACTION_PCT percent of the window.
    *
    * @param {Event} event
    */
@@ -190,10 +190,9 @@
     const height = box.bottom - box.top;
     const widthScale = width > 0 ? bounds.width / width : Infinity;
     const heightScale = height > 0 ? bounds.height / height : Infinity;
-    const widestScale = width >= height ? widthScale : heightScale;
     const fitted = Math.min(widthScale, heightScale);
     const scale = Number.isFinite(fitted)
-      ? Math.min(fitted, widestScale * (FIT_FRACTION_PCT / 100))
+      ? fitted * (FIT_FRACTION_PCT / 100)
       : 1;
     camera.scale = clamp(scale, MIN_SCALE, MAX_SCALE);
     camera.x = bounds.width / 2 -
