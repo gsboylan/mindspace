@@ -289,7 +289,9 @@ body {
 }
 
 .item-list__delete,
-.item-list__edit {
+.item-list__edit,
+.item-list__archive,
+.item-list__restore {
   display: grid;
   place-items: center;
   width: 1.5rem;
@@ -303,7 +305,9 @@ body {
 }
 
 .item-list__delete-icon,
-.item-list__edit-icon {
+.item-list__edit-icon,
+.item-list__archive-icon,
+.item-list__restore-icon {
   width: 0.75rem;
   height: 0.75rem;
   fill: none;
@@ -322,6 +326,34 @@ body {
 .item-list__edit:focus-visible {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.item-list__archive:hover,
+.item-list__archive:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.item-list__restore:hover,
+.item-list__restore:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.archive {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.archive__summary {
+  padding: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.archive__list {
+  padding-top: 0.25rem;
 }
 
 .item-list__row:last-child {

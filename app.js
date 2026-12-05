@@ -14,6 +14,7 @@
    * @property {string} description
    * @property {"live" | "archived"} state
    * @property {string} createdAt ISO 8601 timestamp
+   * @property {string} [archivedAt] ISO 8601 timestamp, set when the item is archived
    * @property {Attribute[]} attributes
    */
 
@@ -120,6 +121,14 @@
       /** @type {HTMLElement} */ (document.getElementById("attribute-error")),
     itemList:
       /** @type {HTMLOListElement} */ (document.getElementById("item-list")),
+    archiveSection:
+      /** @type {HTMLDetailsElement} */ (document.getElementById(
+        "archive-section",
+      )),
+    archiveSummary:
+      /** @type {HTMLElement} */ (document.getElementById("archive-summary")),
+    archiveList:
+      /** @type {HTMLOListElement} */ (document.getElementById("archive-list")),
     sidebarScroll:
       /** @type {HTMLElement} */ (document.getElementById("sidebar-scroll")),
     listEmptyNote:
@@ -307,6 +316,7 @@
       typeof item.description === "string" &&
       (item.state === "live" || item.state === "archived") &&
       typeof item.createdAt === "string" &&
+      (item.archivedAt === undefined || typeof item.archivedAt === "string") &&
       Array.isArray(item.attributes) &&
       item.attributes.every(isAttribute);
   }
@@ -401,91 +411,153 @@
   }
 
   /**
-   * Rebuilds every list row from `items`. Rows follow the order of `items`.
+   * Rebuilds every list row from `items`. Live items come first. Archived items
+   * sit in a collapsed section, most recently archived first.
    */
   function renderList() {
     elements.itemList.replaceChildren();
+    elements.archiveList.replaceChildren();
 
+    /** @type {Item[]} */
+    const archived = [];
     items.forEach(function (item) {
-      const row = document.createElement("li");
-      row.className = "item-list__row";
-      row.dataset.itemId = item.id;
-
-      const content = document.createElement("div");
-      content.className = "item-list__content";
-
-      const name = document.createElement("span");
-      name.className = "item-list__name";
-      name.textContent = item.name;
-      content.append(name);
-
-      if (item.description) {
-        const description = document.createElement("span");
-        description.className = "item-list__description";
-        description.textContent = item.description;
-        content.append(description);
+      if (item.state === "archived") {
+        archived.push(item);
+        return;
       }
-
-      if (item.attributes.length > 0) {
-        const attributes = document.createElement("span");
-        attributes.className = "item-list__attributes";
-        attributes.textContent = item.attributes.map(formatAttribute).join(
-          ", ",
-        );
-        content.append(attributes);
-      }
-
-      const deleteButton = document.createElement("button");
-      deleteButton.type = "button";
-      deleteButton.className = "item-list__delete";
-      deleteButton.setAttribute("aria-label", "Delete " + item.name);
-
-      const deleteIcon = document.createElementNS(SVG_NAMESPACE, "svg");
-      deleteIcon.setAttribute("class", "item-list__delete-icon");
-      deleteIcon.setAttribute("viewBox", "0 0 12 12");
-      deleteIcon.setAttribute("aria-hidden", "true");
-      const cross = document.createElementNS(SVG_NAMESPACE, "path");
-      cross.setAttribute("d", "M2 2 10 10M10 2 2 10");
-      deleteIcon.append(cross);
-      deleteButton.append(deleteIcon);
-      deleteButton.addEventListener("click", function () {
-        deleteItem(item.id);
-      });
-
-      const editButton = document.createElement("button");
-      editButton.type = "button";
-      editButton.className = "item-list__edit";
-      editButton.setAttribute("aria-label", "Edit " + item.name);
-
-      const editIcon = document.createElementNS(SVG_NAMESPACE, "svg");
-      editIcon.setAttribute("class", "item-list__edit-icon");
-      editIcon.setAttribute("viewBox", "0 0 12 12");
-      editIcon.setAttribute("aria-hidden", "true");
-      const pencil = document.createElementNS(SVG_NAMESPACE, "path");
-      pencil.setAttribute("d", "M8.5 1.5 10.5 3.5 4 10 1.5 10.5 2 8Z");
-      editIcon.append(pencil);
-      editButton.append(editIcon);
-      editButton.addEventListener("click", function (event) {
-        event.stopPropagation();
-        openItem(item.id, true);
-      });
-
-      row.addEventListener("click", function (event) {
-        if (event.target instanceof Element && event.target.closest("button")) {
-          return;
-        }
-        event.stopPropagation();
-        openItem(item.id, false);
-      });
-
-      row.append(content, editButton, deleteButton);
-      elements.itemList.append(row);
+      elements.itemList.append(createItemRow(item, true));
     });
+
+    archived.sort(function (first, second) {
+      return (second.archivedAt ?? "").localeCompare(first.archivedAt ?? "");
+    });
+    archived.forEach(function (item) {
+      elements.archiveList.append(createItemRow(item, false));
+    });
+
+    elements.archiveSection.hidden = archived.length === 0;
+    elements.archiveSummary.textContent = "Archived (" + archived.length + ")";
 
     elements.listEmptyNote.hidden = items.length > 0;
     elements.clearItems.disabled = items.length === 0;
     elements.exportButton.disabled = items.length === 0;
     renderTagSuggestions();
+  }
+
+  /**
+   * Builds one list row for an item.
+   * A live row opens the panel and carries the edit and archive buttons.
+   * An archived row carries restore and delete buttons.
+   *
+   * @param {Item} item
+   * @param {boolean} live
+   * @returns {HTMLLIElement}
+   */
+  function createItemRow(item, live) {
+    const row = document.createElement("li");
+    row.className = "item-list__row";
+    row.dataset.itemId = item.id;
+
+    const content = document.createElement("div");
+    content.className = "item-list__content";
+
+    const name = document.createElement("span");
+    name.className = "item-list__name";
+    name.textContent = item.name;
+    content.append(name);
+
+    if (item.description) {
+      const description = document.createElement("span");
+      description.className = "item-list__description";
+      description.textContent = item.description;
+      content.append(description);
+    }
+
+    if (item.attributes.length > 0) {
+      const attributes = document.createElement("span");
+      attributes.className = "item-list__attributes";
+      attributes.textContent = item.attributes.map(formatAttribute).join(", ");
+      content.append(attributes);
+    }
+
+    const deleteButton = createRowButton(
+      "item-list__delete",
+      "Delete " + item.name,
+      "M2 2 10 10M10 2 2 10",
+    );
+    deleteButton.addEventListener("click", function () {
+      deleteItem(item.id);
+    });
+
+    row.append(content);
+
+    if (!live) {
+      const restoreButton = createRowButton(
+        "item-list__restore",
+        "Restore " + item.name,
+        "M6 9.5V3M3.5 5.5 6 3l2.5 2.5",
+      );
+      restoreButton.addEventListener("click", function () {
+        restoreItem(item.id);
+      });
+      row.append(restoreButton, deleteButton);
+      return row;
+    }
+
+    const editButton = createRowButton(
+      "item-list__edit",
+      "Edit " + item.name,
+      "M8.5 1.5 10.5 3.5 4 10 1.5 10.5 2 8Z",
+    );
+    editButton.addEventListener("click", function (event) {
+      event.stopPropagation();
+      openItem(item.id, true);
+    });
+
+    const archiveButton = createRowButton(
+      "item-list__archive",
+      "Archive " + item.name,
+      "M1.5 2.5h9v2h-9zM2.5 5.5h7v4.5h-7z",
+    );
+    archiveButton.addEventListener("click", function (event) {
+      event.stopPropagation();
+      archiveItem(item.id);
+    });
+
+    row.addEventListener("click", function (event) {
+      if (event.target instanceof Element && event.target.closest("button")) {
+        return;
+      }
+      event.stopPropagation();
+      openItem(item.id, false);
+    });
+
+    row.append(editButton, archiveButton, deleteButton);
+    return row;
+  }
+
+  /**
+   * Builds one icon button for a list row.
+   *
+   * @param {string} className
+   * @param {string} label
+   * @param {string} path The icon outline.
+   * @returns {HTMLButtonElement}
+   */
+  function createRowButton(className, label, path) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("aria-label", label);
+    const icon = document.createElementNS(SVG_NAMESPACE, "svg");
+    icon.setAttribute("class", className + "-icon");
+    icon.setAttribute("viewBox", "0 0 12 12");
+    icon.setAttribute("aria-hidden", "true");
+    const shape = document.createElementNS(SVG_NAMESPACE, "path");
+    shape.setAttribute("d", path);
+    icon.append(shape);
+    button.append(icon);
+    return button;
   }
 
   /**
@@ -506,6 +578,51 @@
     }
 
     items.splice(index, 1);
+    saveItems();
+    renderList();
+    renderSpace();
+  }
+
+  /**
+   * Archives an item. The row moves to the archived section and the dot leaves
+   * the space.
+   *
+   * @param {string} itemId
+   */
+  function archiveItem(itemId) {
+    const item = items.find(function (candidate) {
+      return candidate.id === itemId;
+    });
+    if (!item || item.state === "archived") {
+      return;
+    }
+
+    item.state = "archived";
+    item.archivedAt = new Date().toISOString();
+    if (pinnedItemId === itemId) {
+      closePopup();
+    }
+    saveItems();
+    renderList();
+    renderSpace();
+  }
+
+  /**
+   * Restores an archived item. Its row returns to the live list and its dot
+   * returns to the space.
+   *
+   * @param {string} itemId
+   */
+  function restoreItem(itemId) {
+    const item = items.find(function (candidate) {
+      return candidate.id === itemId;
+    });
+    if (!item || item.state === "live") {
+      return;
+    }
+
+    item.state = "live";
+    delete item.archivedAt;
     saveItems();
     renderList();
     renderSpace();
