@@ -89,8 +89,12 @@
   const SATURATION_MIN_PCT = 10;
   const SATURATION_MAX_PCT = 100;
   const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  /// Public CounterAPI counter, does not require a token. Please be kind.
+  const VIEW_COUNTER_URL =
+    "https://api.counterapi.dev/v2/gsboylan/mindspace-page-views/up";
 
   const elements = {
+    appViews: /** @type {HTMLElement} */ (document.getElementById("app-views")),
     form: /** @type {HTMLFormElement} */ (document.getElementById("item-form")),
     nameInput:
       /** @type {HTMLInputElement} */ (document.getElementById("item-name")),
@@ -814,6 +818,30 @@
       viewFitted = true;
       fitView(positions, middleX, middleY);
     }
+  }
+
+  /**
+   * Counts a page view and makes the total visible when hovering the title.
+   */
+  function loadViewCount() {
+    fetch(VIEW_COUNTER_URL + "?t=" + Date.now(), { cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("View count failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (payload) {
+        const count = payload?.data?.up_count;
+        if (typeof count !== "number") {
+          return;
+        }
+        elements.appViews.textContent = count.toLocaleString() + " views";
+        elements.appViews.hidden = false;
+      })
+      .catch(function () {
+        elements.appViews.hidden = true;
+      });
   }
 
   /**
@@ -2523,4 +2551,5 @@
   });
   renderList();
   renderSpace();
+  loadViewCount();
 })();
