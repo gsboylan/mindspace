@@ -132,7 +132,7 @@ body {
   font-size: 0.75rem;
   font-weight: 400;
   opacity: 0;
-  transition: opacity 90ms ease;
+  transition: opacity 60ms ease;
 }
 
 .app__title:hover .app__views:not([hidden]) {
