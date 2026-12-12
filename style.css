@@ -462,6 +462,13 @@ body {
   letter-spacing: 0.04em;
 }
 
+.topbar__divider {
+  flex: none;
+  width: 1px;
+  height: 1.25rem;
+  background: var(--line);
+}
+
 .topbar__chips {
   display: flex;
   flex: 1;
@@ -513,6 +520,16 @@ body {
   border-color: var(--focus);
   background: var(--row-highlight);
   color: var(--text);
+}
+
+.filter-chip--invert {
+  flex: none;
+}
+
+.filter-chip--inverted {
+  border-color: var(--danger);
+  background: var(--row-highlight);
+  color: var(--danger);
 }
 
 .filter-chip-group {

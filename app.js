@@ -48,6 +48,9 @@
   /** @type {boolean} */
   let matchAll = false;
 
+  /** @type {boolean} */
+  let invertFilters = false;
+
   /** @type {Map<string, {hue: string, saturation: string, lightness: string}>} */
   const dotStyles = new Map();
 
@@ -159,6 +162,9 @@
       /** @type {HTMLElement} */ (document.getElementById("view-chips")),
     matchToggle: /** @type {HTMLElement} */ (document.getElementById(
       "match-toggle",
+    )),
+    filterInvert: /** @type {HTMLButtonElement} */ (document.getElementById(
+      "filter-invert",
     )),
     valueMenu: /** @type {HTMLElement} */ (document.getElementById(
       "value-menu",
@@ -849,22 +855,24 @@
   }
 
   /**
-   * Tells whether an item carries the selected filters. With Any, one match is
-   * enough. With All, the item must carry every selected tag and key.
+   * Tells whether an item passes the filter bar. With Any, one match is enough.
+   * With All, the item must carry every selected tag and key. Inverting flips
+   * the answer.
    *
    * @param {Item} item
-   * @returns {boolean} True when nothing is selected or the item carries the
-   * selected filters under the current mode.
+   * @returns {boolean} True when the item passes the filter bar.
    */
   function matchesFilters(item) {
-    if (selectedFilters.size === 0) {
-      return true;
+    /** @type {boolean} */
+    let matched = true;
+    if (selectedFilters.size > 0) {
+      const filters = [...selectedFilters];
+      const found = filters.map(function (filter) {
+        return matchesFilter(item, filter);
+      });
+      matched = matchAll ? found.every(Boolean) : found.some(Boolean);
     }
-    const filters = [...selectedFilters];
-    const found = filters.map(function (filter) {
-      return matchesFilter(item, filter);
-    });
-    return matchAll ? found.every(Boolean) : found.some(Boolean);
+    return invertFilters ? !matched : matched;
   }
 
   /**
@@ -2440,6 +2448,19 @@
   elements.matchToggle.addEventListener("click", function () {
     matchAll = !matchAll;
     setMatchMode();
+    colorDots();
+  });
+  elements.filterInvert.addEventListener("click", function () {
+    invertFilters = !invertFilters;
+    elements.filterInvert.textContent = invertFilters ? "Inverted" : "Invert";
+    elements.filterInvert.setAttribute(
+      "aria-pressed",
+      invertFilters ? "true" : "false",
+    );
+    elements.filterInvert.classList.toggle(
+      "filter-chip--inverted",
+      invertFilters,
+    );
     colorDots();
   });
   elements.viewChips.addEventListener("click", function (event) {
