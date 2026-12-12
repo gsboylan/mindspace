@@ -37,9 +37,11 @@ changes.
 
 ![the item editor](./attachments/editor.png)
 
-You can archive or delete items from the sidebar list. Archived items stick
-around at the bottom of the list for reference but don't show up in the space as
-dots. Deleted items are gone forever.
+You can archive or delete items from the sidebar list.
+
+Archived items stick around at the bottom of the list for reference but don't
+show up in the space as dots. They can be individually restored or deleted.
+Deleted items are gone forever.
 
 ### Filtering
 
