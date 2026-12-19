@@ -33,6 +33,12 @@
   /** @type {SVGCircleElement[]} */
   let pinnedRing = [];
 
+  /** @type {SVGCircleElement[]} */
+  let hoverRing = [];
+
+  /** @type {HTMLElement | null} */
+  let hoveredRow = null;
+
   /** @type {boolean} */
   let viewFitted = false;
 
@@ -534,6 +540,14 @@
       archiveItem(item.id);
     });
 
+    row.addEventListener("pointerenter", function () {
+      markHovered(item.id);
+    });
+
+    row.addEventListener("pointerleave", function () {
+      markHovered(null);
+    });
+
     row.addEventListener("click", function (event) {
       if (event.target instanceof Element && event.target.closest("button")) {
         return;
@@ -791,12 +805,14 @@
       }
 
       dot.addEventListener("pointerenter", function () {
+        markHovered(item.id);
         if (pinnedItemId === null) {
           showPopup(item, dot);
         }
       });
 
       dot.addEventListener("pointerleave", function () {
+        markHovered(null);
         if (pinnedItemId === null) {
           closePopup();
         }
@@ -813,6 +829,8 @@
     colorDots();
     pinnedRing = createPinnedRing();
     elements.world.append(...pinnedRing);
+    hoverRing = createPinnedRing();
+    elements.world.append(...hoverRing);
 
     if (!viewFitted && liveItems.length > 0) {
       viewFitted = true;
@@ -1436,12 +1454,7 @@
    */
   function markPinned(itemId) {
     const dot = itemId === null ? null : dotsById.get(itemId) ?? null;
-    pinnedRing.forEach(function (ring) {
-      ring.classList.toggle("dot-ring--shown", dot !== null);
-      if (dot !== null) {
-        placeRing(ring, dot);
-      }
-    });
+    placeRings(pinnedRing, dot);
 
     elements.itemList.querySelectorAll(".item-list__row").forEach(
       function (row) {
@@ -1453,6 +1466,57 @@
         }
       },
     );
+  }
+
+  /**
+   * Highlight the hovered item's list entry and its dot. Does not change the
+   * selected item.
+   *
+   * @param {string | null} itemId The hovered item, or null to clear
+   */
+  function markHovered(itemId) {
+    const dot = itemId === null ? null : dotsById.get(itemId) ?? null;
+    placeRings(hoverRing, dot);
+
+    if (hoveredRow !== null) {
+      hoveredRow.classList.remove("item-list__row--hover");
+    }
+    hoveredRow = itemId === null ? null : findRow(itemId);
+    if (hoveredRow !== null) {
+      hoveredRow.classList.add("item-list__row--hover");
+    }
+  }
+
+  /**
+   * Finds the list entry corresponding to an item id
+   *
+   * @param {string} itemId
+   * @returns {HTMLElement | null}
+   */
+  function findRow(itemId) {
+    const rows = elements.itemList.querySelectorAll(".item-list__row");
+    for (const row of rows) {
+      if (row instanceof HTMLElement && row.dataset.itemId === itemId) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Shows the highlight rings on the given dot. If the given dot is null,
+   * hides the highlight rings.
+   *
+   * @param {SVGCircleElement[]} rings
+   * @param {SVGCircleElement | null} dot
+   */
+  function placeRings(rings, dot) {
+    rings.forEach(function (ring) {
+      ring.classList.toggle("dot-ring--shown", dot !== null);
+      if (dot !== null) {
+        placeRing(ring, dot);
+      }
+    });
   }
 
   /**

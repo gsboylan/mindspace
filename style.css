@@ -12,6 +12,7 @@
   --accent-text: #ffffff;
   --danger: #a3231c;
   --row-highlight: #e9e7e1;
+  --row-hover: #f1efea;
   --dot-hue: 0;
   --dot-saturation: 95%;
   --dot-light-from: 64%;
@@ -38,6 +39,7 @@
     --accent-text: #10131a;
     --danger: #ff9d97;
     --row-highlight: #2b2b33;
+    --row-hover: #232329;
   }
 }
 
@@ -385,6 +387,10 @@ body {
 
 .item-list__row:last-child {
   border-bottom: 0;
+}
+
+.item-list__row--hover {
+  background: var(--row-hover);
 }
 
 .item-list__row--active {
@@ -826,6 +832,7 @@ body {
   display: none;
   fill: none;
   stroke: #000000;
+  pointer-events: none;
 }
 
 .dot-ring--shown {
